@@ -12,6 +12,7 @@ use App\Models\Import;
 use App\Models\ImportRow;
 use App\Models\Lead;
 use App\Models\Project;
+use App\Models\ProjectMatch;
 use App\Models\Unit;
 use App\Models\UnitConfiguration;
 use App\Models\User;
@@ -77,6 +78,7 @@ class UndoImport
         }
 
         $lead->followUps()->get()->each->delete();
+        ProjectMatch::query()->where('requirement_id', $lead->requirement_id)->delete();
         $lead->requirement?->delete();
         $lead->delete();
 

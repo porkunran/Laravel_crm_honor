@@ -77,7 +77,7 @@ Done when: tests with fake payloads pass for every adapter; real end-to-end chec
 ```
 Milestone 5 — Matching and insight. Follow the matching engine, Dashboards and reports, Win/loss analysis and Marketing spend sections.
 - MatchScorer (weights and tolerances from settings), customer_project_matches (score, criteria JSON, status), triggers and nightly run with SQL pre-filter, exclusions, once-per-pair notification.
-- Match pop-up on any screen (wire:poll), Matches inbox, project Matches tab live, one-tap outreach creating a linked lead + follow-up in 2 days, Dismiss with reason, "Send to all", "Remind me tomorrow". WhatsApp alert to executive for new matches.
+- Match pop-up on any screen (wire:poll), Matches inbox, project Matches tab live, one-tap outreach marking the match Contacted with a reminder after 2 days; a linked lead opens only when the customer replies, on "New lead", or when a logged call shows interest (Visit fixed, Callback, Future prospect), Dismiss with reason, "Send to all", "Remind me tomorrow". WhatsApp alert to executive for new matches.
 - daily_metrics rebuilt 00:15 IST; today live with 5-min cache.
 - Role dashboards: growth KPI cards with ▲/▼ vs previous period (each opens its list), needs-attention panel, funnel, source chart, executive table, integration health (admin).
 - Reports pages + HTML emails: daily 08:30 IST, weekly Monday 09:00, monthly 1st 09:00; recipients and times in settings.

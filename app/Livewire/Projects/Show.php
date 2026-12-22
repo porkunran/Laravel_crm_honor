@@ -8,9 +8,9 @@ use App\Enums\UnitStatus;
 use App\Livewire\Concerns\WithActor;
 use App\Models\Lead;
 use App\Models\Project;
-use App\Models\ProjectMatch;
 use App\Models\Unit;
 use App\Models\User;
+use App\Queries\MatchInbox;
 use App\Queries\ProjectPage;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
@@ -82,7 +82,7 @@ class Show extends Component
             'counts' => $counts,
             'total' => array_sum($counts),
             'enquiryCount' => Lead::query()->where('project_id', $project->id)->open()->visibleTo($viewer)->count(),
-            'matchCount' => ProjectMatch::query()->where('project_id', $project->id)->visibleTo($viewer)->count(),
+            'matchCount' => app(MatchInbox::class)->funnel($viewer, $project->id)['matched'],
             'mayManage' => $viewer->can('update', $project),
             'isManager' => $isManager,
         ] + match ($tab) {

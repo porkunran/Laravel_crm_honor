@@ -32,7 +32,7 @@ class OpenLead
     ) {}
 
     /**
-     * @param  array{form_name?: string|null, project_unknown?: bool}  $arrival  how an automatic lead came in
+     * @param  array{form_name?: string|null, campaign_id?: int|null, project_unknown?: bool}  $arrival  how an automatic lead came in
      * @param  bool  $inBulk  one of many from a file: no alert for each, and no first-response clock on an old list
      */
     public function handle(Customer $customer, ?int $projectId, int $sourceId, CustomerRequirement $requirement, ?string $message, ?NextStep $next, ?User $actor, ?Lead $previous = null, ?User $owner = null, ?string $title = null, array $arrival = [], bool $inBulk = false): Lead
@@ -59,7 +59,7 @@ class OpenLead
 
             LeadStatusChange::create(['lead_id' => $lead->id, 'to_stage_id' => $stage->id, 'changed_by' => $actor?->id]);
 
-            $this->log->handle($lead, ActivityType::Enquiry, $title ?? 'Enquiry: '.implode(' · ', array_filter([$lead->source->name, $lead->form_name])), $actor,
+            $this->log->handle($lead, ActivityType::Enquiry, $title ?? 'Enquiry: '.implode(' · ', array_filter([$lead->source->name, $lead->form_name, $lead->campaign?->name])), $actor,
                 implode("\n", array_filter([$requirement->summary(), $message, $previous ? "Linked to earlier lead {$previous->code}." : null])), $previous ? 'Returning' : null);
 
             $lead = $this->assign->handle($lead, $owner, $actor, $inBulk);

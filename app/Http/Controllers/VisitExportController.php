@@ -27,31 +27,11 @@ class VisitExportController
 
         activity('visits')->causedBy($actor)->event('exported')->withProperties(['attributes' => ['month' => $month->format('m/Y'), 'rows' => (clone $query)->count()]])->log("Exported site visits of {$month->format('m/Y')}");
 
-        return response()->streamDownload(function () use ($query) {
-            $file = fopen('php://output', 'w');
+        $rows = $query->lazy(200)->map(fn (SiteVisit $visit) => [
+            $visit->scheduled_at->format('d/m/Y'), $visit->scheduled_at->format('H:i'), $visit->customer->name, PhoneNumber::display($visit->customer->primary_phone), $visit->projectName(),
+            $visit->assignee->name ?? '', (string) $visit->visitors, $visit->pickup->label(), $visit->status->label(), $visit->feedback?->interest->label() ?? '',
+        ]);
 
-            if ($file === false) {
-                return;
-            }
-
-            // The mark makes Excel read names in Tamil and other scripts correctly.
-            fwrite($file, "\u{FEFF}");
-            fputcsv($file, ['Date', 'Time', 'Customer', 'Mobile', 'Project', 'Executive', 'Visitors', 'Pickup', 'Status', 'Interest'], escape: '');
-
-            foreach ($query->lazy(200) as $visit) {
-                fputcsv($file, array_map(self::plain(...), [
-                    $visit->scheduled_at->format('d/m/Y'), $visit->scheduled_at->format('H:i'), $visit->customer->name, PhoneNumber::display($visit->customer->primary_phone), $visit->projectName(),
-                    $visit->assignee->name ?? '', (string) $visit->visitors, $visit->pickup->label(), $visit->status->label(), $visit->feedback?->interest->label() ?? '',
-                ]), escape: '');
-            }
-
-            fclose($file);
-        }, "site-visits-{$month->format('Y-m')}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /** A name starting with = or @ would run as a formula in Excel. */
-    private static function plain(string $value): string
-    {
-        return preg_match('/^[=@\t\r+-](?!91 \d)/', $value) === 1 ? "'{$value}" : $value;
+        return CsvFile::download("site-visits-{$month->format('Y-m')}.csv", ['Date', 'Time', 'Customer', 'Mobile', 'Project', 'Executive', 'Visitors', 'Pickup', 'Status', 'Interest'], $rows);
     }
 }

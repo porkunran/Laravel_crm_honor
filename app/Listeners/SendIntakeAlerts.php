@@ -39,9 +39,11 @@ class SendIntakeAlerts
     public function notDelivered(MessageNotDelivered $event): void
     {
         $lead = $event->message->lead;
+        $customer = $lead->customer ?? $event->message->customer;
 
-        if ($lead) {
-            $event->message->user?->notify(new LeadAlert(AlertKind::MessageFailed, "WhatsApp not delivered: {$lead->customer->name}", "{$event->message->problem}. Call them instead.", route('leads.show', $lead, absolute: false)));
+        // A message about a matching project belongs to the customer, without a lead.
+        if ($customer) {
+            $event->message->user?->notify(new LeadAlert(AlertKind::MessageFailed, "WhatsApp not delivered: {$customer->name}", "{$event->message->problem}. Call them instead.", $lead ? route('leads.show', $lead, absolute: false) : route('customers.show', $customer, absolute: false)));
         }
     }
 

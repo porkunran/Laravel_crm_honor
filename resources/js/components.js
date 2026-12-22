@@ -101,6 +101,61 @@ export function registerComponents(Alpine) {
         },
     }));
 
+    // The chart library is loaded only by screens that show a chart.
+    Alpine.data('chart', ({ label, names, values, links, colour, type, height }) => ({
+        chart: null,
+        async init() {
+            const { default: ApexCharts } = await import('apexcharts');
+            if (!this.$root.isConnected) return;
+
+            const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
+            const open = (index) => links[index] && (window.location = links[index]);
+
+            this.chart = new ApexCharts(this.$root, {
+                chart: {
+                    type, height, fontFamily: 'inherit', foreColor: token('muted'), background: 'transparent',
+                    toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false }, sparkline: { enabled: false },
+                    events: { markerClick: (event, context, { dataPointIndex }) => open(dataPointIndex), dataPointSelection: (event, context, { dataPointIndex }) => open(dataPointIndex) },
+                },
+                series: [{ name: label, data: values }],
+                colors: [token(`chart-${colour}`)],
+                stroke: type === 'bar' ? { width: 0 } : { width: 2, curve: 'straight' },
+                fill: type === 'area' ? { type: 'solid', opacity: 0.12 } : { type: 'solid', opacity: 1 },
+                markers: { size: 0, hover: { size: 5 }, strokeColors: token('surface') },
+                plotOptions: { bar: { columnWidth: '60%', borderRadius: 4, borderRadiusApplication: 'end' } },
+                dataLabels: { enabled: false },
+                grid: { borderColor: token('line'), strokeDashArray: 0, padding: { left: 8, right: 8, top: -12, bottom: 0 } },
+                xaxis: { categories: names, tickAmount: Math.min(6, names.length), axisBorder: { show: false }, axisTicks: { show: false }, tooltip: { enabled: false }, labels: { rotate: 0, hideOverlappingLabels: true, style: { fontSize: '11px' } } },
+                yaxis: { min: 0, max: Math.max(...values) < 4 ? 4 : undefined, tickAmount: 4, forceNiceScale: true, labels: { formatter: (value) => Math.round(value).toLocaleString('en-IN'), style: { fontSize: '11px' } } },
+                tooltip: { theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light', y: { formatter: (value) => value.toLocaleString('en-IN') } },
+                legend: { show: false },
+            });
+            this.chart.render();
+        },
+        destroy() {
+            this.chart?.destroy();
+        },
+    }));
+
+    // Waits while the person is typing or has another panel open, so the pop-up never takes their work away.
+    Alpine.data('matchPopup', () => ({
+        shown: false,
+        timer: null,
+        init() {
+            this.check();
+            this.timer = setInterval(() => this.check(), 2000);
+        },
+        destroy() {
+            clearInterval(this.timer);
+        },
+        check() {
+            if (this.shown) return;
+            const typing = document.activeElement?.matches('input, textarea, select, [contenteditable]');
+            const panel = [...document.querySelectorAll('[role="dialog"]')].some((dialog) => dialog !== this.$root && dialog.checkVisibility());
+            this.shown = !typing && !panel && !window.hasUnsavedChanges();
+        },
+    }));
+
     Alpine.data('datePicker', ({ value = null, min = null, max = null }) => ({
         value, // yyyy-mm-dd, what the server receives
         text: '', // dd/mm/yyyy, what the person sees

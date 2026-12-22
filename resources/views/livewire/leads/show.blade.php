@@ -127,6 +127,7 @@
                         <div><dt class="text-xs text-muted">{{ $label }}</dt><dd class="num whitespace-pre-line font-semibold">{{ $value ?: 'Not given' }}</dd></div>
                     @endforeach
                 </dl>
+                @if ($requirement?->fulfilled_by_booking_id)<p class="text-sm text-muted">Met by a booking, so it is no longer matched to projects.</p>@endif
                 @if ($canWork && $lead->isOpen())<x-ui.button size="sm" variant="secondary" icon="edit" class="self-start" x-on:click="$dispatch('open-requirement', { lead: {{ $lead->id }} })">Edit requirement</x-ui.button>@endif
             @else
                 <livewire:leads.timeline :customer-id="$customer->id" :lead-id="$lead->id" wire:key="timeline-{{ $lead->id }}" />

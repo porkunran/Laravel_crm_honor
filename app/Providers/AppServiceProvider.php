@@ -8,6 +8,7 @@ use App\Domain\Support\Settings;
 use App\Http\Middleware\EnsureAccountIsReady;
 use App\Integrations\Contracts\Mailbox;
 use App\Integrations\Mail\ImapMailbox;
+use App\Listeners\KeepMatchesCurrent;
 use App\Listeners\RecordAuthentication;
 use App\Listeners\SendIntakeAlerts;
 use App\Listeners\SendLeadAlerts;
@@ -40,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
         Event::subscribe(SendSalesAlerts::class);
 
         Event::subscribe(SendIntakeAlerts::class);
+        Event::subscribe(KeepMatchesCurrent::class);
 
         RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(3000)->by($request->ip()));

@@ -3,6 +3,7 @@
 namespace App\Actions\Projects;
 
 use App\Domain\Inventory\UnitTransition;
+use App\Events\ProjectChanged;
 use App\Models\Project;
 use Illuminate\Support\Facades\DB;
 
@@ -18,12 +19,17 @@ class SaveProject
             $project ??= new Project;
             $project->fill(['name' => trim($data['name']), 'locality_id' => $data['locality_id'] ?? null, 'status' => $data['status']]
                 + array_intersect_key($data, array_flip(self::OPTIONAL)))->save();
+            $affectsMatching = $project->wasRecentlyCreated || $project->wasChanged(['locality_id', 'status', 'possession_on', 'is_draft']);
 
             if (array_key_exists('team_ids', $data)) {
                 $project->team()->sync($data['team_ids']);
             }
 
             UnitTransition::refreshProject($project->id);
+
+            if ($affectsMatching) {
+                event(new ProjectChanged($project));
+            }
 
             return $project->refresh();
         });

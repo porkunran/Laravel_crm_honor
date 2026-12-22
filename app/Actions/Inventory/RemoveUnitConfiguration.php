@@ -3,6 +3,7 @@
 namespace App\Actions\Inventory;
 
 use App\Domain\Inventory\ProjectLock;
+use App\Events\UnitConfigurationChanged;
 use App\Models\UnitConfiguration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +21,7 @@ class RemoveUnitConfiguration
             }
 
             $configuration->delete();
+            event(new UnitConfigurationChanged($configuration));
         });
     }
 }

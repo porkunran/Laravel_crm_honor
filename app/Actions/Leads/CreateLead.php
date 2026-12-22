@@ -28,7 +28,7 @@ class CreateLead
     public function __construct(private readonly OpenLead $openLead, private readonly SaveRequirement $saveRequirement, private readonly ClaimLeadForPartner $claimForPartner, private readonly LogActivity $log) {}
 
     /**
-     * @param  array{name: string, mobile: string, email?: string|null, source_id: int, channel_partner_id?: int|null, project_id?: int|null, message?: string|null, bhk?: int|null, budget_min?: int|null, budget_max?: int|null, locality_ids?: list<int>, form_name?: string|null, project_unknown?: bool}  $data
+     * @param  array{name: string, mobile: string, email?: string|null, source_id: int, channel_partner_id?: int|null, project_id?: int|null, message?: string|null, bhk?: int|null, budget_min?: int|null, budget_max?: int|null, locality_ids?: list<int>, form_name?: string|null, campaign_id?: int|null, project_unknown?: bool}  $data
      * @param  User|null  $owner  who gets it when the customer has no owner yet; by the rules when null
      * @param  bool  $inBulk  one of many from a file: no alert for each, and no first-response clock on an old list
      * @return Lead check wasRecentlyCreated: false means the enquiry was added to a lead that was already open
@@ -61,7 +61,7 @@ class CreateLead
 
             $requirement = $this->saveRequirement->handle($customer, null, $data, null);
             $created = $this->openLead->handle($customer, $projectId, $data['source_id'], $requirement, $data['message'] ?? null, $next, $actor, $customer->leads()->latest('id')->first(),
-                owner: $customer->owner_id ? null : $owner, arrival: array_intersect_key($data, array_flip(['form_name', 'project_unknown'])), inBulk: $inBulk);
+                owner: $customer->owner_id ? null : $owner, arrival: array_intersect_key($data, array_flip(['form_name', 'campaign_id', 'project_unknown'])), inBulk: $inBulk);
             $this->claim($created, $data, $actor, isNewLead: true);
             $created->wasRecentlyCreated = true;
 

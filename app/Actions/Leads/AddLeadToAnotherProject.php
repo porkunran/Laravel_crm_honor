@@ -2,7 +2,10 @@
 
 namespace App\Actions\Leads;
 
+use App\Domain\Leads\NextStep;
+use App\Events\RequirementChanged;
 use App\Models\Customer;
+use App\Models\CustomerRequirement;
 use App\Models\Lead;
 use App\Models\Project;
 use App\Models\User;
@@ -14,9 +17,14 @@ class AddLeadToAnotherProject
 {
     public function __construct(private readonly OpenLead $openLead) {}
 
-    public function handle(Lead $lead, Project $project, User $actor): Lead
+    /**
+     * @param  string|null  $title  the first line on the new lead's timeline
+     * @param  CustomerRequirement|null  $need  what to copy, when it is not what the lead itself was about
+     */
+    public function handle(Lead $lead, Project $project, User $actor, ?string $title = null, ?NextStep $next = null, ?CustomerRequirement $need = null): Lead
     {
-        return DB::transaction(function () use ($lead, $project, $actor) {
+        return DB::transaction(function () use ($lead, $project, $actor, $title, $next, $need) {
+            $need ??= $lead->requirement;
             $customer = Customer::query()->lockForUpdate()->findOrFail($lead->customer_id);
 
             if ($customer->do_not_contact_at) {
@@ -27,13 +35,15 @@ class AddLeadToAnotherProject
                 throw ValidationException::withMessages(['project_id' => "{$customer->name} already has an open lead for {$project->name}"]);
             }
 
-            $requirement = $lead->requirement?->replicate() ?? $customer->requirements()->make();
+            $requirement = $need?->replicate(['fulfilled_by_booking_id'])->fill(['is_active' => true]) ?? $customer->requirements()->make();
             $requirement->save();
-            $requirement->localities()->sync($lead->requirement?->localities->modelKeys() ?? []);
+            $requirement->localities()->sync($need?->localities->modelKeys() ?? []);
 
             $owner = $lead->owner?->is_active ? $lead->owner : null;
 
-            $new = $this->openLead->handle($customer, $project->id, $lead->source_id, $requirement, null, null, $actor, $lead, $owner, "Also interested in {$project->name}");
+            $new = $this->openLead->handle($customer, $project->id, $lead->source_id, $requirement, null, $next, $actor, $lead, $owner, $title ?? "Also interested in {$project->name}");
+
+            event(new RequirementChanged($requirement));
 
             // The broker brought the customer, so their credit covers this project as well.
             if ($lead->isOpen() && $lead->channel_partner_id) {

@@ -1,0 +1,3 @@
+@props(['cells', 'url' => null, 'note' => null])
+{{-- The first cell is the name; the others are numbers or times, aligned right. --}}
+<tr>@foreach ($cells as $cell)<td align="{{ $loop->first ? 'left' : 'right' }}" valign="top" style="padding:8px 0 8px {{ $loop->first ? 0 : 8 }}px;border-bottom:1px solid #e5e7eb">@if ($loop->first)@if ($url)<a href="{{ $url }}" style="color:#3a3ad6;font-weight:600;text-decoration:none">{{ $cell }}</a>@else<b style="font-weight:600">{{ $cell }}</b>@endif @if ($note)<br><span style="font-size:13px;color:#4b5563">{{ $note }}</span>@endif @else{{ $cell }}@endif</td>@endforeach</tr>

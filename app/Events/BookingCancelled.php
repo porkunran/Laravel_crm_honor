@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
-/** The unit is free again. Matching listens to this from Milestone 5. */
+/** The unit is free again, so matching runs for its project. */
 class BookingCancelled implements ShouldDispatchAfterCommit
 {
     use Dispatchable;

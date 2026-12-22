@@ -23,12 +23,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $timeline_id
  * @property string|null $notes
  * @property bool $is_active
+ * @property int|null $fulfilled_by_booking_id
  * @property-read Customer $customer
  * @property-read MasterDataOption|null $purpose
  * @property-read MasterDataOption|null $timeline
  * @property-read Collection<int, Locality> $localities
  */
-#[Fillable(['customer_id', 'bhk', 'budget_min', 'budget_max', 'area_min_sqft', 'area_max_sqft', 'rate_max', 'purpose_id', 'timeline_id', 'notes', 'is_active'])]
+#[Fillable(['customer_id', 'bhk', 'budget_min', 'budget_max', 'area_min_sqft', 'area_max_sqft', 'rate_max', 'purpose_id', 'timeline_id', 'notes', 'is_active', 'fulfilled_by_booking_id'])]
 class CustomerRequirement extends Model
 {
     use SoftDeletes;
@@ -63,6 +64,14 @@ class CustomerRequirement extends Model
     public function localities(): BelongsToMany
     {
         return $this->belongsToMany(Locality::class, 'requirement_localities', 'requirement_id', 'locality_id');
+    }
+
+    /** Everything that matters to matching is equal; the notes may differ. */
+    public function isSameNeedAs(self $other): bool
+    {
+        $facts = fn (self $need) => [...array_map(fn (string $column) => $need->getAttribute($column), ['bhk', 'budget_min', 'budget_max', 'area_min_sqft', 'area_max_sqft', 'rate_max', 'purpose_id', 'timeline_id']), array_values($need->localities->sortBy('id')->modelKeys())];
+
+        return $facts($this) === $facts($other);
     }
 
     public function budgetLabel(): ?string

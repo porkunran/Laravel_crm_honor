@@ -7,6 +7,7 @@ use App\Domain\Support\Settings;
 use App\Livewire\Concerns\WithFormFeedback;
 use App\Models\Setting;
 use App\Models\User;
+use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Title;
@@ -41,7 +42,9 @@ class General extends Component
         $this->authorize('create', Setting::class);
 
         $this->submit(function () use ($action) {
-            $data = $this->validate($this->settingRules(), $this->messages(), attributes: $this->labels());
+            $rules = $this->settingRules();
+            $rules['values.matching_weight_location'][] = $this->pointsAddUp(...);
+            $data = $this->validate($rules, $this->messages(), attributes: $this->labels());
             $values = [];
 
             foreach (array_keys(Settings::definitions()) as $key) {
@@ -58,7 +61,29 @@ class General extends Component
 
     public function render(): View
     {
-        return view('livewire.settings.general', ['definitions' => Settings::definitions(), 'labels' => $this->labels()]);
+        return view('livewire.settings.general', ['groups' => $this->groups(), 'labels' => $this->labels()]);
+    }
+
+    /** @return array<string, array<string, array<string, mixed>>> settings under their heading */
+    private function groups(): array
+    {
+        $groups = [];
+
+        foreach (Settings::definitions() as $key => $definition) {
+            $groups[config('crm.setting_groups')[strstr($key, '.', true)]][$key] = $definition;
+        }
+
+        return $groups;
+    }
+
+    /** Checked on save only: while the points are being changed one by one, they never add up. */
+    private function pointsAddUp(string $attribute, mixed $value, Closure $fail): void
+    {
+        $total = collect($this->values)->filter(fn (mixed $value, string $key) => str_starts_with($key, 'matching_weight_'))->sum(fn (mixed $points) => (int) $points);
+
+        if ($total !== 100) {
+            $fail("The six points must add up to 100. They are {$total} now.");
+        }
     }
 
     private function field(string $key): string

@@ -3,6 +3,7 @@
 namespace App\Actions\Bookings;
 
 use App\Actions\Activities\LogActivity;
+use App\Actions\Customers\FulfilRequirement;
 use App\Actions\Partners\CreateCommission;
 use App\Domain\Bookings\PaymentPlan;
 use App\Domain\Inventory\UnitTransition;
@@ -25,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  */
 class CreateBooking
 {
-    public function __construct(private readonly CreateCommission $createCommission, private readonly LogActivity $log) {}
+    public function __construct(private readonly CreateCommission $createCommission, private readonly FulfilRequirement $fulfil, private readonly LogActivity $log) {}
 
     /** @param  array{unit_id?: int|null, unit_label?: string|null, agreement_value?: int, booking_amount?: int, booked_on?: mixed, co_applicant?: string|null, payment_mode_id?: int|null, payment_reference?: string|null}  $data */
     public function handle(Lead $lead, array $data, User $actor): Booking
@@ -66,6 +67,7 @@ class CreateBooking
             }
 
             $this->createCommission->handle($booking);
+            $this->fulfil->handle($booking);
 
             $this->log->handle($lead, ActivityType::Booking, "Booked: {$project->name}, {$booking->unit_label}", $actor,
                 'Agreement value '.Money::full($value).' · booking amount '.Money::full($paid).' · '.$booking->booked_on->format('d/m/Y'));

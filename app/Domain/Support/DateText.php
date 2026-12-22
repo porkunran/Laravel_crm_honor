@@ -32,4 +32,10 @@ final class DateText
     {
         return $date->diffForHumans();
     }
+
+    /** A length of working time: "12 min", "3 h 20 min". */
+    public static function minutes(int $minutes): string
+    {
+        return $minutes < 60 ? "{$minutes} min" : intdiv($minutes, 60).' h'.($minutes % 60 ? ' '.($minutes % 60).' min' : '');
+    }
 }

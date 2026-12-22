@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property bool $project_unknown
  * @property int $source_id
  * @property string|null $form_name
+ * @property int|null $campaign_id
  * @property int|null $channel_partner_id
  * @property CarbonImmutable|null $partner_registered_at
  * @property int|null $owner_id
@@ -65,11 +66,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read FollowUp|null $nextFollowUp
  * @property-read Booking|null $booking
  * @property-read ChannelPartner|null $channelPartner
+ * @property-read Campaign|null $campaign
  * @property-read SiteVisit|null $nextVisit
  * @property-read PartnerClaim|null $pendingClaim
  * @property-read Collection<int, PartnerClaim> $partnerClaims
  */
-#[Fillable(['customer_id', 'project_id', 'requirement_id', 'project_unknown', 'previous_lead_id', 'source_id', 'form_name', 'channel_partner_id', 'partner_registered_at', 'owner_id', 'created_by', 'stage_id', 'call_status_id', 'missed_calls', 'is_high_priority', 'message', 'stage_changed_at', 'first_response_due_at', 'first_response_escalates_at', 'first_response_alerted_at', 'first_response_escalated_at', 'first_contacted_at', 'last_activity_at', 'closed_at', 'closed_from_stage_id', 'lost_reason_id', 'disqualify_reason_id'])]
+#[Fillable(['customer_id', 'project_id', 'requirement_id', 'project_unknown', 'previous_lead_id', 'source_id', 'form_name', 'campaign_id', 'channel_partner_id', 'partner_registered_at', 'owner_id', 'created_by', 'stage_id', 'call_status_id', 'missed_calls', 'is_high_priority', 'message', 'stage_changed_at', 'first_response_due_at', 'first_response_escalates_at', 'first_response_alerted_at', 'first_response_escalated_at', 'first_contacted_at', 'last_activity_at', 'closed_at', 'closed_from_stage_id', 'lost_reason_id', 'disqualify_reason_id'])]
 class Lead extends Model
 {
     /** @use HasFactory<LeadFactory> */
@@ -178,6 +180,12 @@ class Lead extends Model
     public function channelPartner(): BelongsTo
     {
         return $this->belongsTo(ChannelPartner::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<Campaign, $this> */
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(Campaign::class)->withTrashed();
     }
 
     /** @return HasMany<PartnerClaim, $this> */

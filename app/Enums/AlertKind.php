@@ -28,6 +28,8 @@ enum AlertKind: string
     case PaymentDue = 'payment_due';
     case PaymentOverdue = 'payment_overdue';
     case LoanPending = 'loan_pending';
+    case Matches = 'matches';
+    case MatchNoReply = 'match_no_reply';
 
     public function category(): string
     {
@@ -37,6 +39,7 @@ enum AlertKind: string
             self::DueSoon, self::Overdue, self::MovedOften, self::ManagerReview => 'follow_ups',
             self::VisitReminder => 'visits',
             self::BlockEnded, self::Booking, self::BookingCancelled, self::PaymentDue, self::PaymentOverdue, self::LoanPending => 'bookings',
+            self::Matches, self::MatchNoReply => 'matches',
         };
     }
 
@@ -54,13 +57,14 @@ enum AlertKind: string
             self::BlockEnded => 'lock',
             self::BookingCancelled => 'x',
             self::Booking, self::ImportDone => 'check',
+            self::Matches, self::MatchNoReply => 'star',
         };
     }
 
     public function colour(): BadgeColour
     {
         return match ($this) {
-            self::NewLead, self::ReEnquiry, self::CustomerMessage, self::LeadsImported => BadgeColour::Brand,
+            self::NewLead, self::ReEnquiry, self::CustomerMessage, self::LeadsImported, self::Matches => BadgeColour::Brand,
             self::NotContacted, self::Overdue, self::PaymentOverdue, self::BookingCancelled, self::MessageFailed, self::IntegrationProblem => BadgeColour::Danger,
             self::MovedOften, self::ManagerReview, self::Unassigned, self::PartnerClaim, self::VisitReminder, self::PaymentDue, self::LoanPending, self::EnquiryReview => BadgeColour::Warning,
             self::Booking, self::ImportDone => BadgeColour::Success,
@@ -77,6 +81,6 @@ enum AlertKind: string
     /** Urgent alerts also go to the executive's WhatsApp. */
     public function isUrgent(): bool
     {
-        return $this === self::NewLead || $this === self::Overdue;
+        return $this === self::NewLead || $this === self::Overdue || $this === self::Matches;
     }
 }

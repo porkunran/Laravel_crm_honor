@@ -5,7 +5,9 @@ namespace App\Domain\WhatsApp;
 use App\Domain\Support\DateText;
 use App\Domain\Support\PhoneNumber;
 use App\Domain\Support\Settings;
+use App\Models\Customer;
 use App\Models\Lead;
+use App\Models\Project;
 use App\Models\SiteVisit;
 use App\Models\User;
 use App\Models\WhatsAppTemplate;
@@ -18,9 +20,15 @@ final class TemplateText
     /** @return array<string, string> */
     public function forLead(Lead $lead, ?User $executive): array
     {
+        return $this->forCustomer($lead->customer, $lead->project, $executive);
+    }
+
+    /** @return array<string, string> */
+    public function forCustomer(Customer $customer, ?Project $project, ?User $executive): array
+    {
         $company = $this->settings->string('company.name');
 
-        return ['customer' => $lead->customer->name, 'project' => $lead->project->name ?? $company, 'executive' => $executive->name ?? $company, 'executive_phone' => PhoneNumber::display($executive?->phone), 'company' => $company];
+        return ['customer' => $customer->name, 'project' => $project->name ?? $company, 'executive' => $executive->name ?? $company, 'executive_phone' => PhoneNumber::display($executive?->phone), 'company' => $company];
     }
 
     /** @return array<string, string> */

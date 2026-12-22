@@ -15,8 +15,10 @@ Everything below has automated tests with made-up data. **None of it has run aga
 - [ ] **99acres**: a real alert becomes a lead with the right name, mobile and project
 - [ ] **Magicbricks**: the same
 - [ ] **Housing.com**: the same
-- [ ] **Meta**: the webhook is verified; "Send test" shows under Latest arrivals; a real advert lead arrives; an Instagram lead shows Instagram as its source
+- [ ] **Meta**: the webhook is verified; "Send test" shows under Latest arrivals; a real advert lead arrives and its campaign appears under Reports › Marketing; an Instagram lead shows Instagram as its source
 - [ ] **WhatsApp**: the webhook is verified; a message to the business number becomes a lead; a free reply, a template, a visit reminder and an executive alert arrive on a phone; "delivered" and "read" come back
+- [ ] **Match messages**: "WhatsApp" and "Email" on a match reach a phone and a mailbox, with the brochure in the email
+- [ ] **Report emails**: the daily report arrives at 08:30 and reads well in Gmail on a phone
 - [ ] **Excel**: a real file of the team goes through import and undo on the server
 
 The portal emails in `tests/Fixtures/emails` are **invented**, because no real samples were available. Expect to adjust the labels in `app/Integrations/Parsers` once real alerts arrive. Save each real alert there as an `.eml` file, with personal details changed. Until then an alert that cannot be read goes to the review queue; it is not lost.

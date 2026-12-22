@@ -127,3 +127,14 @@ test('the audit log shows changes and filters them', function () {
     $screen->set('person', '')->set('from', now()->addDay()->toDateString())->assertSee('Nothing recorded');
     $screen->set('from', 'rubbish')->assertSee('Signed in');
 });
+
+test('matching points must add up to 100, and report settings are checked', function () {
+    Livewire::actingAs(admin())->test(General::class)->assertSee('Report emails')
+        ->set('values.matching_weight_budget', 30)->call('save')->assertHasErrors('values.matching_weight_location')->assertSee('They are 105 now')
+        ->set('values.matching_weight_location', 25)->set('values.reports_daily_time', '8.30')->call('save')->assertHasErrors('values.reports_daily_time')->assertHasNoErrors('values.matching_weight_location')
+        ->set('values.reports_daily_time', '07:45')->set('values.reports_daily_to', 'the world')->call('save')->assertHasErrors('values.reports_daily_to')
+        ->set('values.reports_daily_to', 'admins')->set('values.reports_extra_emails', 'not an email')->call('save')->assertHasErrors('values.reports_extra_emails')
+        ->set('values.reports_extra_emails', 'a@example.com, b@example.com')->call('save')->assertHasNoErrors();
+
+    expect(app(Settings::class)->integer('matching.weight_budget'))->toBe(30)->and(app(Settings::class)->string('reports.daily_time'))->toBe('07:45');
+});

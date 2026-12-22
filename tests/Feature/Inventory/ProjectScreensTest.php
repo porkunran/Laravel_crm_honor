@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Matches\UpdateMatch;
 use App\Domain\Support\MasterData;
 use App\Enums\MatchStatus;
 use App\Enums\MediaKind;
@@ -18,6 +19,7 @@ use App\Models\Locality;
 use App\Models\Project;
 use App\Models\ProjectMatch;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -188,13 +190,17 @@ test('matches are contacted, dismissed with a reason or made into a lead, by who
     [$a, $b] = [$match(), $match()];
 
     $stranger = Livewire::actingAs(executive())->test(Matches::class, ['projectId' => $project->id])->assertDontSee($a->customer->name);
-    foreach (['contacted', 'convert', 'askReason'] as $method) {
+    foreach (['convert', 'askReason'] as $method) {
         (clone $stranger)->call($method, $a->id)->assertForbidden();
     }
 
     $page = Livewire::actingAs($this->priya)->test(Matches::class, ['projectId' => $project->id])->assertSee($a->customer->name)->assertSee('82')->assertSee('2 not contacted yet');
+    Mail::fake();
+    $page->call('sendToAll')->assertDispatched('snackbar');
+    ProjectMatch::query()->update(['status' => MatchStatus::New, 'contacted_at' => null]);
     $page->call('askReason', $b->id)->call('save')->assertHasErrors('reason_id')->set('reason_id', (string) app(MasterData::class)->choices('dismiss_reason')->first()->id)->call('save')->assertHasNoErrors();
-    $page->call('contacted', $a->id)->call('choose', 'contacted')->assertSee($a->customer->name)->call('convert', $a->id)->assertRedirect();
+    app(UpdateMatch::class)->contacted($a, $this->priya);
+    $page->call('choose', 'contacted')->assertSee($a->customer->name)->call('convert', $a->id)->assertRedirect();
 
     expect($b->fresh()->status)->toBe(MatchStatus::Dismissed)->and($a->fresh()->status)->toBe(MatchStatus::Converted)->and(Lead::find($a->fresh()->converted_lead_id)->project_id)->toBe($project->id);
 });

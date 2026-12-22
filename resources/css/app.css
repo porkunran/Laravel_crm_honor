@@ -50,6 +50,10 @@
     --color-violet-line: #c4b5fd;
     --color-violet-ink: #5b21b6;
 
+    /* Charts: checked for contrast and colour blindness on both surfaces */
+    --color-chart-1: #4f46e5;
+    --color-chart-2: #15803d;
+
     /* Shape and size */
     --radius-control: 0.75rem;
     --radius-card: 1rem;
@@ -93,6 +97,8 @@
     --color-info-soft: #16294d;
     --color-info-line: #2b4f8f;
     --color-info-ink: #a5c8fd;
+    --color-chart-1: #6d6af0;
+    --color-chart-2: #22a355;
     --color-violet: #a78bfa;
     --color-violet-soft: #2e2255;
     --color-violet-line: #57449a;

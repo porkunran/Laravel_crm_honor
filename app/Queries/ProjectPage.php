@@ -2,23 +2,18 @@
 
 namespace App\Queries;
 
-use App\Enums\MatchStatus;
 use App\Enums\SystemStage;
 use App\Enums\UnitStatus;
 use App\Models\Lead;
 use App\Models\Project;
-use App\Models\ProjectMatch;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
-/** The numbers and lists on a project's page. People count only the enquiries and matches they may see. */
+/** The numbers and lists on a project's page. People count only the enquiries they may see. */
 final class ProjectPage
 {
-    /** Days a match may wait before it counts as late. */
-    public const MATCH_WAIT_DAYS = 2;
-
     /** @return array<string, int> units per status, with every status present */
     public function unitCounts(Project $project): array
     {
@@ -55,29 +50,6 @@ final class ProjectPage
             ->when($stageId, fn (Builder $query, int $id) => $query->where('stage_id', $id))
             ->with(['customer', 'project', 'requirement.localities', 'stage', 'callStatus', 'source', 'partnerClaims', 'owner', 'nextFollowUp', 'lostReason', 'disqualifyReason'])
             ->latest('id');
-    }
-
-    /** @return array{matched: int, contacted: int, converted: int, booked: int, waiting: int, late: int} */
-    public function matchFunnel(Project $project, User $viewer): array
-    {
-        $matches = fn (): Builder => ProjectMatch::query()->where('project_id', $project->id)->visibleTo($viewer);
-
-        return [
-            'matched' => $matches()->count(),
-            'contacted' => $matches()->where(fn (Builder $query) => $query->whereNotNull('contacted_at')->orWhere('status', MatchStatus::Converted))->count(),
-            'converted' => $matches()->where('status', MatchStatus::Converted)->count(),
-            'booked' => $matches()->whereIn('converted_lead_id', Lead::query()->whereHas('booking', fn (Builder $query) => $query->whereNull('cancelled_at'))->select('id'))->count(),
-            'waiting' => $matches()->where('status', MatchStatus::New)->count(),
-            'late' => $matches()->where('status', MatchStatus::New)->where('created_at', '<', now()->subDays(self::MATCH_WAIT_DAYS))->count(),
-        ];
-    }
-
-    /** @return Builder<ProjectMatch> best score first */
-    public function matches(Project $project, User $viewer, MatchStatus $status): Builder
-    {
-        return ProjectMatch::query()->where('project_id', $project->id)->visibleTo($viewer)->where('status', $status)
-            ->with(['customer.owner', 'customer.leads' => fn ($query) => $query->with(['project', 'stage', 'lostReason', 'disqualifyReason'])->latest('id'), 'requirement.localities', 'configuration.propertyType', 'dismissReason'])
-            ->orderByDesc('score')->orderBy('id');
     }
 
     /** @return Builder<Lead> */

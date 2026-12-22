@@ -5,6 +5,7 @@ use App\Http\Controllers\BookingDocumentController;
 use App\Http\Controllers\ImportErrorsController;
 use App\Http\Controllers\ImportTemplateController;
 use App\Http\Controllers\ProjectMediaController;
+use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\UnitTemplateController;
 use App\Http\Controllers\VisitExportController;
 use App\Livewire\Access\People;
@@ -22,12 +23,17 @@ use App\Livewire\Integrations\Index as IntegrationIndex;
 use App\Livewire\Leads\Create as LeadCreate;
 use App\Livewire\Leads\Index as LeadIndex;
 use App\Livewire\Leads\Show as LeadShow;
+use App\Livewire\Marketing\Index as MarketingIndex;
+use App\Livewire\Matches\Index as MatchIndex;
 use App\Livewire\Notifications\Index as NotificationIndex;
 use App\Livewire\Partners\Index as PartnerIndex;
 use App\Livewire\Pipeline\Board;
 use App\Livewire\Projects\Index as ProjectIndex;
 use App\Livewire\Projects\Setup as ProjectSetup;
 use App\Livewire\Projects\Show as ProjectShow;
+use App\Livewire\Reports\Growth;
+use App\Livewire\Reports\Records;
+use App\Livewire\Reports\WinLoss;
 use App\Livewire\Settings\AuditLog;
 use App\Livewire\Settings\General;
 use App\Livewire\Settings\Lists;
@@ -50,6 +56,7 @@ Route::middleware(['auth', 'ready'])->group(function () {
     Route::get('/customers/{customer}', CustomerShow::class)->whereNumber('customer')->name('customers.show');
     Route::get('/pipeline', Board::class)->name('pipeline');
     Route::get('/follow-ups', FollowUpIndex::class)->name('follow-ups');
+    Route::get('/matches', MatchIndex::class)->name('matches');
     Route::get('/visits', VisitIndex::class)->name('visits');
     Route::get('/visits/export', VisitExportController::class)->name('visits.export');
     Route::get('/projects', ProjectIndex::class)->name('projects');
@@ -65,6 +72,12 @@ Route::middleware(['auth', 'ready'])->group(function () {
     Route::get('/brokers', PartnerIndex::class)->name('partners');
 
     Route::get('/notifications', NotificationIndex::class)->name('notifications');
+
+    Route::get('/reports', Growth::class)->name('reports');
+    Route::get('/reports/win-loss', WinLoss::class)->name('reports.win-loss');
+    Route::get('/reports/marketing', MarketingIndex::class)->name('reports.marketing');
+    Route::get('/reports/records', Records::class)->name('reports.records');
+    Route::get('/reports/records/export', ReportExportController::class)->name('reports.export');
 
     Route::get('/people', People::class)->name('people');
     Route::get('/teams', Teams::class)->name('teams');

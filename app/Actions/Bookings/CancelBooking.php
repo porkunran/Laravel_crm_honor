@@ -3,6 +3,7 @@
 namespace App\Actions\Bookings;
 
 use App\Actions\Activities\LogActivity;
+use App\Actions\Customers\FulfilRequirement;
 use App\Actions\Leads\MoveToStage;
 use App\Actions\Partners\ReverseCommission;
 use App\Domain\Bookings\BookingLedger;
@@ -19,12 +20,13 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Cancels a booking: the unit is free again, the lead becomes Lost ("Booking cancelled") and the commission is reversed. */
+/** Cancels a booking: the unit is free again, the lead becomes Lost ("Booking cancelled"), what they need is matched again and the commission is reversed. */
 class CancelBooking
 {
     public function __construct(
         private readonly MoveToStage $move,
         private readonly ReverseCommission $reverseCommission,
+        private readonly FulfilRequirement $fulfil,
         private readonly MasterData $masterData,
         private readonly LogActivity $log,
     ) {}
@@ -53,6 +55,7 @@ class CancelBooking
             }
 
             $this->reverseCommission->handle($booking);
+            $this->fulfil->undo($booking);
 
             $reason = $this->masterData->option('lost_reason.booking_cancelled');
             $this->move->handle($lead, $this->masterData->option('stage.lost'), $actor, trim($data['reason']), ['lost_reason_id' => $reason->id, 'closed_at' => now()], "Lost: {$reason->label}");

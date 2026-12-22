@@ -41,7 +41,7 @@ The CRM is built around one promise: no enquiry or customer is ever lost, and th
 4. Matching runs within a minute and scores the customer (for example 92/100: location ✓, budget ✓, BHK ✓).
 5. The assigned executive gets a **pop-up on whatever screen they are on**: “New project matches 3 of your past customers”, with the list, each score and the reasons. Managers and the admin see the same in a Matches inbox.
 6. From the pop-up the executive can, per customer: **Send project details** (email, WhatsApp, Instagram where allowed), **Create lead**, **Schedule call** or **Dismiss** with a reason.
-7. Sending or creating a lead opens a new lead against the same customer, linked to the old one, with the message logged in the history. An unanswered match is repeated in the next morning’s daily email until someone acts on it.
+7. Sending marks the match Contacted and logs the message; a reply, New lead, or a logged call that shows interest opens a new lead against the same customer, linked to the old one. An unanswered match is repeated in the next morning’s daily email until someone acts on it.
 
 ### 2. One-click outreach from any lead, customer or match
 
@@ -333,7 +333,7 @@ Weights, tolerances and the 60-point threshold are settings, editable by admins.
 - A requirement is created or changed → match it against all available configurations (queued).
 - Nightly full run at 02:00 as a safety net.
 
-**Exclusions:** customers who opted out, customers with an open lead on that project, customers lost as Purchased elsewhere in the last 12 months, and pairs an executive dismissed.
+**Exclusions:** customers who opted out, customers with an open lead on that project, customers lost as Purchased elsewhere in the last 12 months, pairs an executive dismissed, requirements met by a booking, and customers who booked with us in the last 12 months (a setting) unless they have another active requirement.
 
 **Scale check:** 20,000 requirements × 200 configurations is 4 million comparisons; a SQL pre-filter on corridor and budget band cuts that to a few thousand per run, well within a cron-driven worker.
 

@@ -14,6 +14,7 @@ enum PermissionName: string
     case ManageMasterData = 'master_data.manage';
     case ImportLeads = 'leads.import';
     case ManageIntegrations = 'integrations.manage';
+    case ManageMarketing = 'marketing.manage';
     case ManageSettings = 'settings.manage';
     case ViewAudit = 'audit.view';
     case ViewStyleguide = 'styleguide.view';

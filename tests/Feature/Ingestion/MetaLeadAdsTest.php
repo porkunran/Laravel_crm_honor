@@ -12,22 +12,8 @@ use App\Models\InboundEvent;
 use App\Models\Lead;
 use App\Models\LeadForm;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-
-function leadgen(string $id = '555', string $secret = 'app-secret')
-{
-    return signedWebhook('meta', ['object' => 'page', 'entry' => [['id' => '10001', 'changes' => [['field' => 'leadgen', 'value' => ['leadgen_id' => $id, 'form_id' => '777', 'page_id' => '10001', 'created_time' => now()->getTimestamp()]]]]]], $secret);
-}
-
-/** @param  array<string, string>  $answers */
-function metaAnswers(array $answers = [], array $lead = []): void
-{
-    $answers += ['full_name' => 'Divya R', 'phone_number' => '+919840088888', 'email' => 'divya@example.com', 'which_flat_size?' => '2_bhk', 'your_budget' => '45_lakh_-_60_lakh', 'when_do_you_plan_to_buy?' => 'in_3_months'];
-    Http::fake([
-        '*/555?*' => Http::response($lead + ['id' => '555', 'form_id' => '777', 'platform' => 'fb', 'campaign_name' => 'December offer', 'field_data' => collect($answers)->map(fn ($value, $name) => ['name' => $name, 'values' => [$value]])->values()->all()]),
-        '*/777?*' => Http::response(['id' => '777', 'name' => 'OMR brochure', 'questions' => collect($answers)->keys()->map(fn ($key) => ['key' => $key, 'label' => str($key)->headline()->value()])->all()]),
-    ]);
-}
 
 test('Meta can check the webhook address, only with our token', function () {
     connected(IntegrationKind::Meta);
@@ -45,7 +31,7 @@ test('a lead ad is fetched by its ID and becomes a lead of the form\'s project',
 
     $lead = Lead::sole();
     expect($lead->source->system_key)->toBe('facebook_ad')->and($lead->form_name)->toBe('OMR brochure')->and($lead->project_id)->toBe($project->id)->and($lead->customer->name)->toBe('Divya R')
-        ->and($lead->requirement->budget_max)->toBe(6_000_000)->and($lead->message)->toContain('in 3 months')->toContain('December offer');
+        ->and($lead->requirement->budget_max)->toBe(6_000_000)->and($lead->message)->toContain('in 3 months')->and($lead->campaign?->name)->toBe('December offer');
     Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer token') && $request['appsecret_proof'] === hash_hmac('sha256', 'token', 'app-secret'));
 });
 

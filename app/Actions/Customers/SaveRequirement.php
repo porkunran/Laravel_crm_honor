@@ -7,6 +7,7 @@ use App\Actions\Leads\MoveToStage;
 use App\Domain\Support\MasterData;
 use App\Enums\ActivityType;
 use App\Enums\SystemStage;
+use App\Events\RequirementChanged;
 use App\Models\Customer;
 use App\Models\CustomerRequirement;
 use App\Models\User;
@@ -25,13 +26,21 @@ class SaveRequirement
         return DB::transaction(function () use ($customer, $requirement, $data, $actor) {
             $isNew = $requirement === null;
             $requirement ??= new CustomerRequirement(['customer_id' => $customer->id]);
-            $requirement->fill(array_intersect_key($data, array_flip(self::FIELDS)))->save();
+            $requirement->fill(array_intersect_key($data, array_flip(self::FIELDS)));
+
+            // A booking met the old need. Changed, it is a new one.
+            if ($requirement->fulfilled_by_booking_id && $requirement->isDirty()) {
+                $requirement->fill(['is_active' => true, 'fulfilled_by_booking_id' => null]);
+            }
+
+            $requirement->save();
 
             if (array_key_exists('locality_ids', $data)) {
                 $requirement->localities()->sync($data['locality_ids']);
             }
 
             $requirement->load('localities');
+            event(new RequirementChanged($requirement));
 
             if ($isNew || ! $actor) {
                 return $requirement;

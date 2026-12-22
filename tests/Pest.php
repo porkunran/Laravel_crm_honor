@@ -21,8 +21,10 @@ use App\Models\UnitConfiguration;
 use App\Models\User;
 use App\Models\WhatsAppTemplate;
 use Carbon\CarbonImmutable;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Fortify;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -177,4 +179,26 @@ function workbook(array $sheets, string $name = 'leads.xlsx'): UploadedFile
     $book->disconnectWorksheets();
 
     return UploadedFile::fake()->createWithContent($name, (string) file_get_contents($path));
+}
+
+/** Four months of made-up leads, seen from 20/03/2027. */
+function demoMonth(): void
+{
+    test()->travelTo(CarbonImmutable::parse('2027-03-20 15:30'));
+    app()->call([app(DemoSeeder::class), 'run']);
+}
+
+/** @param  array<string, string>  $answers */
+function metaAnswers(array $answers = [], array $lead = []): void
+{
+    $answers += ['full_name' => 'Divya R', 'phone_number' => '+919840088888', 'email' => 'divya@example.com', 'which_flat_size?' => '2_bhk', 'your_budget' => '45_lakh_-_60_lakh', 'when_do_you_plan_to_buy?' => 'in_3_months'];
+    Http::fake([
+        '*/555?*' => Http::response($lead + ['id' => '555', 'form_id' => '777', 'platform' => 'fb', 'campaign_name' => 'December offer', 'field_data' => collect($answers)->map(fn ($value, $name) => ['name' => $name, 'values' => [$value]])->values()->all()]),
+        '*/777?*' => Http::response(['id' => '777', 'name' => 'OMR brochure', 'questions' => collect($answers)->keys()->map(fn ($key) => ['key' => $key, 'label' => str($key)->headline()->value()])->all()]),
+    ]);
+}
+
+function leadgen(string $id = '555', string $secret = 'app-secret')
+{
+    return signedWebhook('meta', ['object' => 'page', 'entry' => [['id' => '10001', 'changes' => [['field' => 'leadgen', 'value' => ['leadgen_id' => $id, 'form_id' => '777', 'page_id' => '10001', 'created_time' => now()->getTimestamp()]]]]]], $secret);
 }

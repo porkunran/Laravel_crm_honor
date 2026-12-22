@@ -45,6 +45,9 @@
         'briefcase' => 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
         'rupee' => 'M7 5h10M7 9h10M7 5h3a4 4 0 010 8H7l7 7',
         'download' => 'M12 4v11M7 11l5 5 5-5M5 20h14',
+        'chart' => 'M4 20h16M7 16v-5M12 16V5M17 16V9',
+        'scale' => 'M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z',
+        'megaphone' => 'M4 10v4h3l9 5V5l-9 5zM19.500 9.500a4 4 0 010 5M8 14l1.500 6',
         'filter' => 'M4 6h16M7 12h10M10 18h4',
     ];
 @endphp

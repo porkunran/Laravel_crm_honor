@@ -16,7 +16,7 @@ class Index extends Component
 {
     use WithPagination;
 
-    public const FILTERS = ['unread' => 'Unread', 'all' => 'All', 'leads' => 'Leads', 'follow_ups' => 'Follow-ups', 'visits' => 'Visits', 'bookings' => 'Bookings'];
+    public const FILTERS = ['unread' => 'Unread', 'all' => 'All', 'leads' => 'Leads', 'follow_ups' => 'Follow-ups', 'visits' => 'Visits', 'bookings' => 'Bookings', 'matches' => 'Matches'];
 
     #[Url(except: 'unread')]
     public string $filter = 'unread';
@@ -46,7 +46,7 @@ class Index extends Component
     {
         $notifications = $this->user()->notifications()
             ->when($this->filter === 'unread', fn ($query) => $query->whereNull('read_at'))
-            ->when(in_array($this->filter, ['leads', 'follow_ups', 'visits', 'bookings'], true), fn ($query) => $query->where('data->category', $this->filter))
+            ->when(in_array($this->filter, ['leads', 'follow_ups', 'visits', 'bookings', 'matches'], true), fn ($query) => $query->where('data->category', $this->filter))
             ->paginate(25);
 
         return view('livewire.notifications.index', ['notifications' => $notifications, 'unread' => $this->user()->unreadNotifications()->count()]);

@@ -6,6 +6,9 @@ use App\Models\MasterDataOption;
 use App\Models\Project;
 use App\Models\User;
 
+/** By key, because in the evening "in 2 hours" also reads "Tomorrow, 9 am". */
+const TOMORROW = '[role=dialog] label[wire\\:key="f-next-choice-tomorrow"]';
+
 const PHONE = 'document.documentElement.scrollWidth <= window.innerWidth';
 
 /** Radio chips are picked by their visible label, as a finger would. */
@@ -26,7 +29,7 @@ test('on a phone a lead is added, worked from New to Won, and every step is on i
     $lead = Lead::sole();
     $page->assertPathIs("/leads/{$lead->id}");
 
-    $page->click('button:text-is("Log")')->click(chip('Connected'))->click(chip('Tomorrow'))->fill('#f-note', 'Likes Tower B')
+    $page->click('button:text-is("Log")')->click(chip('Connected'))->click(TOMORROW)->fill('#f-note', 'Likes Tower B')
         ->screenshot(filename: 'lead-log-call-375')->press('Save')
         ->assertSee('Stage: New → Contacted')->assertSee('Likes Tower B')->assertSee('Follow-up done: First call');
 
@@ -82,7 +85,7 @@ test('a follow-up is moved and search opens with the keyboard', function () {
     $lead = Lead::factory()->ownedBy($priya)->create();
     $name = $lead->customer->name;
 
-    $page = visit('/follow-ups')->resize(1440, 900)->click("[aria-label=\"Move follow-up with {$name}\"]")->click(chip('Tomorrow'))->press('Move')->assertSee('Nothing more today');
+    $page = visit('/follow-ups')->resize(1440, 900)->click("[aria-label=\"Move follow-up with {$name}\"]")->click(TOMORROW)->press('Move')->assertSee('Nothing more today');
     expect($lead->nextFollowUp()->first()->move_count)->toBe(1);
 
     $page->keys('#main', 'Control+k')->type('[role=dialog] input[type=search]', mb_substr($name, 0, 5))->assertSee($name)->assertNoSmoke();

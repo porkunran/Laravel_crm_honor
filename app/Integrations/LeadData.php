@@ -13,6 +13,8 @@ final readonly class LeadData
         public ?int $projectId = null,
         public ?string $projectHint = null,
         public ?string $formName = null,
+        /** The advert campaign as the source names it. */
+        public ?string $campaign = null,
         public ?string $message = null,
         public ?int $bhk = null,
         public ?int $budgetMin = null,

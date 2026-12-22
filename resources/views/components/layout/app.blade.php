@@ -1,6 +1,6 @@
 @props(['title' => null])
 @php
-    use App\Models\{AuditEntry, Booking, ChannelPartner, Customer, Import, Integration, Lead, MasterDataOption, Project, Setting, SiteVisit, Team, User};
+    use App\Models\{AuditEntry, Booking, ChannelPartner, Customer, Import, Integration, Lead, MasterDataOption, Project, ProjectMatch, Setting, SiteVisit, Team, User};
 
     // Only screens that exist are listed; later milestones add theirs here.
     $user = auth()->user();
@@ -9,6 +9,8 @@
         ['Home', 'home', 'home', 'home', true],
         ['Leads', 'leads.index', 'list', 'leads.*', $user->can('viewAny', Lead::class)],
         ['Follow-ups', 'follow-ups', 'calendar', 'follow-ups', true],
+        ['Matches', 'matches', 'star', 'matches', $user->can('viewAny', ProjectMatch::class)],
+        ['Reports', 'reports', 'chart', 'reports*', $user->can('viewAny', Lead::class)],
         ['Customers', 'customers.index', 'inbox', 'customers.*', $user->can('viewAny', Customer::class)],
         ['Pipeline', 'pipeline', 'board', 'pipeline', $user->can('viewAny', Lead::class)],
         ['Site visits', 'visits', 'flag', 'visits', $user->can('viewAny', SiteVisit::class)],
@@ -24,7 +26,7 @@
         ['Settings', 'settings.general', 'settings', 'settings.general', $settings],
         ['Audit log', 'settings.audit', 'history', 'settings.audit', $user->can('viewAny', AuditEntry::class)],
     ], fn (array $item) => $item[4]);
-    $phone = array_slice($items, 0, count($items) > 4 ? 3 : 4);
+    $phone = array_slice($items, 0, 5);
     $overflow = array_slice($items, count($phone));
     $link = 'flex min-h-control items-center gap-3 rounded-control px-3 text-sm text-ink hover:bg-sunken aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-ink';
 @endphp
@@ -72,6 +74,9 @@
             </main>
         </div>
     </div>
+
+    {{-- New matches pop up on any screen but the one that lists them. --}}
+    @unless (request()->routeIs('matches'))<livewire:matches.popup />@endunless
 
     {{-- Bottom navigation on phones --}}
     <nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden" x-data="{ more: false }" x-on:click.outside="more = false" x-on:keydown.escape="more = false">

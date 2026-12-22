@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $status
  * @property string|null $problem
  * @property CarbonImmutable $created_at
+ * @property-read Customer|null $customer
  * @property-read Lead|null $lead
  * @property-read User|null $user
  */

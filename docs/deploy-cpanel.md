@@ -56,6 +56,8 @@ On the server:
 
    `db:seed` adds new permissions, lead sources and list options. It never changes what admins edited in Lists.
 
+   From Milestone 5 `db:seed` is needed for the Marketing page: it adds its permission. Never run `DemoSeeder` on the server; it refuses anyway.
+
    `optimize` rebuilds the cached settings, routes and screens. It is needed after every change to `.env`.
 4. Open `/up` (it should answer) and sign in.
 
@@ -64,6 +66,7 @@ On the server:
 - Error pages and messages show a reference such as `ERR-7F3K2M`. Search for it in `storage/logs`.
 - No emails or alerts: check the cron line first. The queue is worked by it.
 - Blocked units not released, or no visit and payment reminders: also the cron line. Payment reminders run at 9 am.
+- Report emails missing: Home shows an admin when the last one went out. Times and recipients are under Settings › Report emails.
 - No new leads from a portal, Meta, WhatsApp or the website: open Integrations. A red card says why. Setup is in `docs/integrations.md`.
 - Blank page or 500 right after upload: `storage` and `bootstrap/cache` must be writable by the account.
 - To go back: upload the previous zip and run `php artisan optimize`. Restore the database backup only if the release changed tables.
