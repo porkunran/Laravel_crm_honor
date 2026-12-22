@@ -31,14 +31,18 @@ class OpenLead
         private readonly MasterData $masterData,
     ) {}
 
-    public function handle(Customer $customer, ?int $projectId, int $sourceId, CustomerRequirement $requirement, ?string $message, ?NextStep $next, ?User $actor, ?Lead $previous = null, ?User $owner = null, ?string $title = null): Lead
+    /**
+     * @param  array{form_name?: string|null, project_unknown?: bool}  $arrival  how an automatic lead came in
+     * @param  bool  $inBulk  one of many from a file: no alert for each, and no first-response clock on an old list
+     */
+    public function handle(Customer $customer, ?int $projectId, int $sourceId, CustomerRequirement $requirement, ?string $message, ?NextStep $next, ?User $actor, ?Lead $previous = null, ?User $owner = null, ?string $title = null, array $arrival = [], bool $inBulk = false): Lead
     {
-        return DB::transaction(function () use ($customer, $projectId, $sourceId, $requirement, $message, $next, $actor, $previous, $owner, $title) {
+        return DB::transaction(function () use ($customer, $projectId, $sourceId, $requirement, $message, $next, $actor, $previous, $owner, $title, $arrival, $inBulk) {
             $now = CarbonImmutable::now();
             $stage = $this->masterData->option('stage.new');
             $dueAt = $this->hours->addMinutes($now, $this->settings->integer('leads.first_response_minutes'));
 
-            $lead = Lead::create([
+            $lead = Lead::create($arrival + [
                 'customer_id' => $customer->id,
                 'project_id' => $projectId,
                 'requirement_id' => $requirement->id,
@@ -48,17 +52,17 @@ class OpenLead
                 'stage_id' => $stage->id,
                 'message' => $message,
                 'stage_changed_at' => $now,
-                'first_response_due_at' => $dueAt,
-                'first_response_escalates_at' => $this->hours->addMinutes($now, $this->settings->integer('leads.escalate_minutes')),
+                'first_response_due_at' => $inBulk ? null : $dueAt,
+                'first_response_escalates_at' => $inBulk ? null : $this->hours->addMinutes($now, $this->settings->integer('leads.escalate_minutes')),
                 'last_activity_at' => $now,
             ]);
 
             LeadStatusChange::create(['lead_id' => $lead->id, 'to_stage_id' => $stage->id, 'changed_by' => $actor?->id]);
 
-            $this->log->handle($lead, ActivityType::Enquiry, $title ?? "Enquiry: {$lead->source->name}", $actor,
+            $this->log->handle($lead, ActivityType::Enquiry, $title ?? 'Enquiry: '.implode(' · ', array_filter([$lead->source->name, $lead->form_name])), $actor,
                 implode("\n", array_filter([$requirement->summary(), $message, $previous ? "Linked to earlier lead {$previous->code}." : null])), $previous ? 'Returning' : null);
 
-            $lead = $this->assign->handle($lead, $owner, $actor);
+            $lead = $this->assign->handle($lead, $owner, $actor, $inBulk);
             $this->setNextAction->handle($lead, $next ?? new NextStep(FollowUpType::Call, $dueAt, 'First call'), $actor);
 
             event(new LeadCreated($lead, $actor));

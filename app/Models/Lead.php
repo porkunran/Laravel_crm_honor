@@ -30,7 +30,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $project_id
  * @property int|null $requirement_id
  * @property int|null $previous_lead_id
+ * @property bool $project_unknown
  * @property int $source_id
+ * @property string|null $form_name
  * @property int|null $channel_partner_id
  * @property CarbonImmutable|null $partner_registered_at
  * @property int|null $owner_id
@@ -67,18 +69,19 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read PartnerClaim|null $pendingClaim
  * @property-read Collection<int, PartnerClaim> $partnerClaims
  */
-#[Fillable(['customer_id', 'project_id', 'requirement_id', 'previous_lead_id', 'source_id', 'channel_partner_id', 'partner_registered_at', 'owner_id', 'created_by', 'stage_id', 'call_status_id', 'missed_calls', 'is_high_priority', 'message', 'stage_changed_at', 'first_response_due_at', 'first_response_escalates_at', 'first_response_alerted_at', 'first_response_escalated_at', 'first_contacted_at', 'last_activity_at', 'closed_at', 'closed_from_stage_id', 'lost_reason_id', 'disqualify_reason_id'])]
+#[Fillable(['customer_id', 'project_id', 'requirement_id', 'project_unknown', 'previous_lead_id', 'source_id', 'form_name', 'channel_partner_id', 'partner_registered_at', 'owner_id', 'created_by', 'stage_id', 'call_status_id', 'missed_calls', 'is_high_priority', 'message', 'stage_changed_at', 'first_response_due_at', 'first_response_escalates_at', 'first_response_alerted_at', 'first_response_escalated_at', 'first_contacted_at', 'last_activity_at', 'closed_at', 'closed_from_stage_id', 'lost_reason_id', 'disqualify_reason_id'])]
 class Lead extends Model
 {
     /** @use HasFactory<LeadFactory> */
     use HasFactory, SoftDeletes;
 
-    protected $attributes = ['missed_calls' => 0, 'is_high_priority' => false];
+    protected $attributes = ['missed_calls' => 0, 'is_high_priority' => false, 'project_unknown' => false];
 
     protected function casts(): array
     {
         return [
             'is_high_priority' => 'boolean',
+            'project_unknown' => 'boolean',
             'missed_calls' => 'integer',
             'partner_registered_at' => 'immutable_datetime',
             'stage_changed_at' => 'immutable_datetime',
@@ -245,6 +248,20 @@ class Lead extends Model
     public function missingBroker(): bool
     {
         return $this->isOpen() && $this->channel_partner_id === null && $this->source->system_key === LeadSource::CHANNEL_PARTNER && $this->partnerClaims->isEmpty();
+    }
+
+    /**
+     * What still has to be asked. Leads typed in always have these; ones that arrive by themselves may not.
+     *
+     * @return list<string>
+     */
+    public function missingDetails(): array
+    {
+        return $this->isOpen() ? array_keys(array_filter([
+            'broker' => $this->missingBroker(),
+            'project' => $this->project_unknown && $this->project_id === null,
+            'budget' => ! $this->requirement?->budget_min && ! $this->requirement?->budget_max,
+        ])) : [];
     }
 
     public function projectName(): string

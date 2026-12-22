@@ -2,6 +2,8 @@
 
 use App\Enums\PermissionName;
 use App\Http\Controllers\BookingDocumentController;
+use App\Http\Controllers\ImportErrorsController;
+use App\Http\Controllers\ImportTemplateController;
 use App\Http\Controllers\ProjectMediaController;
 use App\Http\Controllers\UnitTemplateController;
 use App\Http\Controllers\VisitExportController;
@@ -14,6 +16,9 @@ use App\Livewire\Customers\Index as CustomerIndex;
 use App\Livewire\Customers\Show as CustomerShow;
 use App\Livewire\Dashboard\Home;
 use App\Livewire\FollowUps\Index as FollowUpIndex;
+use App\Livewire\Imports\Index as ImportIndex;
+use App\Livewire\Imports\Show as ImportShow;
+use App\Livewire\Integrations\Index as IntegrationIndex;
 use App\Livewire\Leads\Create as LeadCreate;
 use App\Livewire\Leads\Index as LeadIndex;
 use App\Livewire\Leads\Show as LeadShow;
@@ -37,6 +42,10 @@ Route::middleware(['auth', 'ready'])->group(function () {
     Route::get('/leads', LeadIndex::class)->name('leads.index');
     Route::get('/leads/new', LeadCreate::class)->name('leads.create');
     Route::get('/leads/{lead}', LeadShow::class)->whereNumber('lead')->name('leads.show');
+    Route::get('/imports', ImportIndex::class)->name('imports');
+    Route::get('/imports/template/{kind}', ImportTemplateController::class)->name('imports.template');
+    Route::get('/imports/{import}', ImportShow::class)->whereNumber('import')->name('imports.show');
+    Route::get('/imports/{import}/errors', ImportErrorsController::class)->whereNumber('import')->name('imports.errors');
     Route::get('/customers', CustomerIndex::class)->name('customers.index');
     Route::get('/customers/{customer}', CustomerShow::class)->whereNumber('customer')->name('customers.show');
     Route::get('/pipeline', Board::class)->name('pipeline');
@@ -64,6 +73,7 @@ Route::middleware(['auth', 'ready'])->group(function () {
         Route::get('/', General::class)->name('general');
         Route::get('/lists/{group:key?}', Lists::class)->name('lists');
         Route::get('/locations', Locations::class)->name('locations');
+        Route::get('/integrations', IntegrationIndex::class)->name('integrations');
         Route::get('/audit', AuditLog::class)->name('audit');
     });
 

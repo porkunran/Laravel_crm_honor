@@ -5,8 +5,12 @@ use App\Actions\Leads\CreateLead;
 use App\Domain\Leads\NextStep;
 use App\Domain\Support\MasterData;
 use App\Enums\FollowUpType;
+use App\Enums\IntegrationKind;
 use App\Enums\SystemStage;
+use App\Enums\TemplatePurpose;
+use App\Integrations\Mail\IncomingMail;
 use App\Models\Booking;
+use App\Models\Integration;
 use App\Models\Lead;
 use App\Models\LeadSource;
 use App\Models\MasterDataOption;
@@ -15,11 +19,17 @@ use App\Models\Team;
 use App\Models\Unit;
 use App\Models\UnitConfiguration;
 use App\Models\User;
+use App\Models\WhatsAppTemplate;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Fortify;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
+use Webklex\PHPIMAP\Message;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature', 'Browser');
 pest()->extend(TestCase::class)->in('Unit');
@@ -100,4 +110,71 @@ function book(Lead $lead, array $data = [], ?User $actor = null): Booking
     app(CloseLead::class)->handle($lead, SystemStage::Won, $data + ['agreement_value' => 4_000_000, 'booking_amount' => 200_000, 'booked_on' => today()->toDateString()], $actor ?? $lead->owner);
 
     return Booking::where('lead_id', $lead->id)->sole();
+}
+
+/**
+ * A connection that is switched on, with made-up keys.
+ *
+ * @param  array<string, mixed>  $settings
+ */
+function connected(IntegrationKind $kind, array $settings = []): Integration
+{
+    $integration = Integration::of($kind);
+    $integration->update([
+        'is_enabled' => true, 'connected_at' => now(),
+        'credentials' => ['secret' => 'website-secret', 'app_secret' => 'app-secret', 'access_token' => 'token', 'verify_token' => 'verify-me', 'password' => 'mail-password'],
+        'settings' => $settings + ['page_id' => '10001', 'phone_number_id' => '20002', 'business_account_id' => '30003', 'host' => 'mail.example.com', 'username' => 'leads@example.com'],
+    ]);
+
+    return $integration;
+}
+
+/** A saved sample email, read the way the mailbox reads it. */
+function sampleMail(string $name): IncomingMail
+{
+    return IncomingMail::fromMessage(Message::fromFile(base_path("tests/Fixtures/emails/{$name}.eml")));
+}
+
+/** @param  array<string, mixed>  $payload */
+function signedWebhook(string $source, array $payload, string $secret = 'app-secret'): TestResponse
+{
+    $body = (string) json_encode($payload);
+
+    return test()->call('POST', "/webhooks/{$source}", server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, $secret)], content: $body);
+}
+
+/** @param  array<string, mixed>  $message */
+function whatsAppFrom(string $from, array $message = [], string $name = 'Nisha P'): TestResponse
+{
+    return signedWebhook('whatsapp', ['entry' => [['changes' => [['field' => 'messages', 'value' => [
+        'metadata' => ['phone_number_id' => '20002'], 'contacts' => [['wa_id' => $from, 'profile' => ['name' => $name]]],
+        'messages' => [$message + ['id' => 'wamid.'.uniqid(), 'from' => $from, 'timestamp' => (string) now()->getTimestamp(), 'type' => 'text', 'text' => ['body' => 'Is the 2 BHK available?']]],
+    ]]]]]]);
+}
+
+/** @param  array<string, mixed>  $data */
+function template(TemplatePurpose $purpose, array $data = []): WhatsAppTemplate
+{
+    return WhatsAppTemplate::create($data + ['name' => $purpose->value.'_one', 'language' => 'en', 'status' => 'APPROVED', 'body' => 'Hello {{1}}', 'purpose' => $purpose, 'variables' => [array_key_first($purpose->variables())]]);
+}
+
+/**
+ * An uploaded Excel file with these sheets of rows.
+ *
+ * @param  array<string, list<list<mixed>>>  $sheets
+ */
+function workbook(array $sheets, string $name = 'leads.xlsx'): UploadedFile
+{
+    $book = new Spreadsheet;
+    $book->removeSheetByIndex(0);
+
+    foreach ($sheets as $title => $rows) {
+        $book->createSheet()->setTitle($title)->fromArray($rows, null, 'A1', true);
+    }
+
+    $path = tempnam(sys_get_temp_dir(), 'book').'.xlsx';
+    (new Xlsx($book))->save($path);
+    $book->disconnectWorksheets();
+
+    return UploadedFile::fake()->createWithContent($name, (string) file_get_contents($path));
 }

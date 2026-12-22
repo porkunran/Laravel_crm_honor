@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Meta retires each version about two years after its release.
+    'meta' => [
+        'graph_version' => env('META_GRAPH_VERSION', 'v25.0'),
+    ],
+
 ];

@@ -8,6 +8,12 @@ enum AlertKind: string
     case NewLead = 'new_lead';
     case ReEnquiry = 're_enquiry';
     case Reassigned = 'reassigned';
+    case CustomerMessage = 'customer_message';
+    case MessageFailed = 'message_failed';
+    case LeadsImported = 'leads_imported';
+    case ImportDone = 'import_done';
+    case EnquiryReview = 'enquiry_review';
+    case IntegrationProblem = 'integration_problem';
     case Unassigned = 'unassigned';
     case NotContacted = 'not_contacted';
     case DueSoon = 'due_soon';
@@ -26,7 +32,8 @@ enum AlertKind: string
     public function category(): string
     {
         return match ($this) {
-            self::NewLead, self::ReEnquiry, self::Reassigned, self::Unassigned, self::NotContacted, self::PartnerClaim => 'leads',
+            self::NewLead, self::ReEnquiry, self::Reassigned, self::Unassigned, self::NotContacted, self::PartnerClaim,
+            self::CustomerMessage, self::MessageFailed, self::LeadsImported, self::ImportDone, self::EnquiryReview, self::IntegrationProblem => 'leads',
             self::DueSoon, self::Overdue, self::MovedOften, self::ManagerReview => 'follow_ups',
             self::VisitReminder => 'visits',
             self::BlockEnded, self::Booking, self::BookingCancelled, self::PaymentDue, self::PaymentOverdue, self::LoanPending => 'bookings',
@@ -36,7 +43,9 @@ enum AlertKind: string
     public function icon(): string
     {
         return match ($this) {
-            self::NewLead, self::ReEnquiry => 'inbox',
+            self::NewLead, self::ReEnquiry, self::LeadsImported => 'inbox',
+            self::CustomerMessage, self::MessageFailed => 'whatsapp',
+            self::EnquiryReview, self::IntegrationProblem => 'triangle',
             self::Reassigned, self::Unassigned => 'users',
             self::NotContacted, self::Overdue, self::PaymentOverdue => 'alert',
             self::DueSoon, self::MovedOften, self::PaymentDue, self::LoanPending => 'clock',
@@ -44,24 +53,30 @@ enum AlertKind: string
             self::VisitReminder => 'map-pin',
             self::BlockEnded => 'lock',
             self::BookingCancelled => 'x',
-            self::Booking => 'check',
+            self::Booking, self::ImportDone => 'check',
         };
     }
 
     public function colour(): BadgeColour
     {
         return match ($this) {
-            self::NewLead, self::ReEnquiry => BadgeColour::Brand,
-            self::NotContacted, self::Overdue, self::PaymentOverdue, self::BookingCancelled => BadgeColour::Danger,
-            self::MovedOften, self::ManagerReview, self::Unassigned, self::PartnerClaim, self::VisitReminder, self::PaymentDue, self::LoanPending => BadgeColour::Warning,
-            self::Booking => BadgeColour::Success,
+            self::NewLead, self::ReEnquiry, self::CustomerMessage, self::LeadsImported => BadgeColour::Brand,
+            self::NotContacted, self::Overdue, self::PaymentOverdue, self::BookingCancelled, self::MessageFailed, self::IntegrationProblem => BadgeColour::Danger,
+            self::MovedOften, self::ManagerReview, self::Unassigned, self::PartnerClaim, self::VisitReminder, self::PaymentDue, self::LoanPending, self::EnquiryReview => BadgeColour::Warning,
+            self::Booking, self::ImportDone => BadgeColour::Success,
             default => BadgeColour::Neutral,
         };
     }
 
-    /** A reminder a few minutes ahead is only useful on screen. */
+    /** A reminder a few minutes ahead, or each line of a chat, is only useful on screen. */
     public function sendsEmail(): bool
     {
-        return $this !== self::DueSoon;
+        return $this !== self::DueSoon && $this !== self::CustomerMessage;
+    }
+
+    /** Urgent alerts also go to the executive's WhatsApp. */
+    public function isUrgent(): bool
+    {
+        return $this === self::NewLead || $this === self::Overdue;
     }
 }

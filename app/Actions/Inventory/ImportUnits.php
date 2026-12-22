@@ -114,7 +114,7 @@ class ImportUnits
      *
      * @param  array<int, UnitConfiguration>  $types
      */
-    private static function typeNamed(array $types, string $name, int $saleable): ?UnitConfiguration
+    public static function typeNamed(array $types, string $name, int $saleable): ?UnitConfiguration
     {
         $plain = fn (string $text) => (string) preg_replace('/[^a-z0-9]/', '', mb_strtolower($text));
         $named = array_values(array_filter($types, fn (UnitConfiguration $type) => $plain($type->name()) === $plain($name)));

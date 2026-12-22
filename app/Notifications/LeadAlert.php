@@ -2,8 +2,11 @@
 
 namespace App\Notifications;
 
+use App\Domain\Support\WorkingHours;
 use App\Enums\AlertKind;
 use App\Models\User;
+use App\Notifications\Channels\WhatsAppChannel;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -19,7 +22,16 @@ class LeadAlert extends Notification implements ShouldQueue
     /** @return list<string> */
     public function via(User $user): array
     {
-        return $this->kind->sendsEmail() ? ['database', 'mail'] : ['database'];
+        return array_values(array_filter(['database', $this->kind->sendsEmail() ? 'mail' : null, $this->kind->isUrgent() && WhatsAppChannel::reaches($user) ? WhatsAppChannel::class : null]));
+    }
+
+    /** Nobody's phone buzzes at night: WhatsApp waits until the working day starts. */
+    public function withDelay(User $user, string $channel): ?CarbonImmutable
+    {
+        $now = CarbonImmutable::now();
+        $opens = app(WorkingHours::class)->clamp($now);
+
+        return $channel === WhatsAppChannel::class && $opens->gt($now) ? $opens : null;
     }
 
     /**

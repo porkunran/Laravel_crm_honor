@@ -6,6 +6,7 @@ use App\Actions\Leads\SaveLeadFilter;
 use App\Domain\Support\MasterData;
 use App\Enums\PermissionName;
 use App\Livewire\Concerns\WithFormFeedback;
+use App\Models\Import;
 use App\Models\Lead;
 use App\Models\LeadSource;
 use App\Models\Project;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Queries\LeadListQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -60,9 +62,14 @@ class Index extends Component
     /** @var list<string> lead ids */
     public array $selected = [];
 
+    /** The newest lead when the page was opened, to say what has arrived since. */
+    #[Locked]
+    public int $seenId = 0;
+
     public function mount(): void
     {
         $this->authorize('viewAny', Lead::class);
+        $this->seenId = (int) Lead::query()->max('id');
     }
 
     public function updated(string $property): void
@@ -83,6 +90,14 @@ class Index extends Component
     public function stopSelecting(): void
     {
         $this->reset('selecting', 'selected');
+    }
+
+    public function seeNew(): void
+    {
+        $this->clearFilters();
+        $this->reset('search');
+        $this->show = 'new';
+        $this->seenId = (int) Lead::query()->max('id');
     }
 
     public function startSelecting(): void
@@ -155,6 +170,8 @@ class Index extends Component
             'activeFilters' => count(array_filter($this->filters())),
             'savedFilters' => SavedFilter::query()->where('user_id', $user->id)->orderBy('name')->get(),
             'isManager' => $isManager,
+            'arrived' => $leads->arrivedSince($user, $this->seenId),
+            'mayImport' => $user->can('create', Import::class),
             'options' => [
                 'stages' => $masterData->labels('stage'),
                 'statuses' => $masterData->labels('call_status'),

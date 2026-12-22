@@ -1,6 +1,6 @@
 @props(['title' => null])
 @php
-    use App\Models\{AuditEntry, Booking, ChannelPartner, Customer, Lead, MasterDataOption, Project, Setting, SiteVisit, Team, User};
+    use App\Models\{AuditEntry, Booking, ChannelPartner, Customer, Import, Integration, Lead, MasterDataOption, Project, Setting, SiteVisit, Team, User};
 
     // Only screens that exist are listed; later milestones add theirs here.
     $user = auth()->user();
@@ -15,10 +15,12 @@
         ['Projects', 'projects', 'building', 'projects*', $user->can('viewAny', Project::class)],
         ['Bookings', 'bookings.index', 'rupee', 'bookings.*', $user->can('viewAny', Booking::class)],
         ['Brokers', 'partners', 'briefcase', 'partners', $user->can('viewAny', ChannelPartner::class)],
+        ['Import', 'imports', 'download', 'imports*', $user->can('viewAny', Import::class)],
         ['People', 'people', 'users', 'people', $user->can('viewAny', User::class)],
         ['Teams', 'teams', 'team', 'teams', $user->can('viewAny', Team::class)],
         ['Lists', 'settings.lists', 'palette', 'settings.lists', $user->can('viewAny', MasterDataOption::class)],
         ['Locations', 'settings.locations', 'map-pin', 'settings.locations', $user->can('viewAny', MasterDataOption::class)],
+        ['Integrations', 'settings.integrations', 'mail', 'settings.integrations', $user->can('viewAny', Integration::class)],
         ['Settings', 'settings.general', 'settings', 'settings.general', $settings],
         ['Audit log', 'settings.audit', 'history', 'settings.audit', $user->can('viewAny', AuditEntry::class)],
     ], fn (array $item) => $item[4]);

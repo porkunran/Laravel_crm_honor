@@ -66,6 +66,29 @@ class Customer extends Model
         return $this->hasMany(Activity::class);
     }
 
+    /** @return HasMany<Consent, $this> */
+    public function consents(): HasMany
+    {
+        return $this->hasMany(Consent::class);
+    }
+
+    /** @return HasMany<WhatsAppMessage, $this> */
+    public function whatsAppMessages(): HasMany
+    {
+        return $this->hasMany(WhatsAppMessage::class);
+    }
+
+    public function agreedToWhatsApp(): bool
+    {
+        return $this->consents()->where('channel', Consent::WHATSAPP)->whereNull('withdrawn_at')->exists();
+    }
+
+    /** WhatsApp lets us write freely for 24 hours after the customer's last message. */
+    public function whatsAppWindowOpen(): bool
+    {
+        return $this->whatsAppMessages()->where('direction', WhatsAppMessage::IN)->where('created_at', '>', now()->subDay())->exists();
+    }
+
     /**
      * Customers this person may read: their own, and anyone they (or their team) have a lead with.
      *

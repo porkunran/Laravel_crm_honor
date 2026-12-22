@@ -58,6 +58,14 @@ final class LeadListQuery
         })->all();
     }
 
+    /** @return array<string, int> leads that came in after this one, by source; not the ones this person added */
+    public function arrivedSince(User $viewer, int $leadId): array
+    {
+        return Lead::query()->visibleTo($viewer)->open()->where('leads.id', '>', $leadId)->where(fn (Builder $query) => $query->whereNull('leads.created_by')->orWhere('leads.created_by', '!=', $viewer->id))
+            ->join('lead_sources', 'lead_sources.id', '=', 'leads.source_id')->toBase()->groupBy('lead_sources.name')->orderByRaw('count(*) desc')
+            ->selectRaw('lead_sources.name, count(*) as total')->pluck('total', 'name')->map(fn (mixed $total) => (int) $total)->all();
+    }
+
     /** @param  Builder<Lead>  $query */
     public static function search(Builder $query, string $search): void
     {

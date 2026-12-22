@@ -1,7 +1,7 @@
 @use(App\Domain\Support\Money)
 <div class="flex flex-col gap-5">
     <x-layout.page-header title="Projects" description="What we are selling, and what is left">
-        @if ($mayManage)<x-ui.button icon="plus" :href="route('projects.create')">Add project</x-ui.button>@endif
+        @if ($mayManage)<x-ui.button variant="secondary" icon="download" :href="route('imports', ['kind' => 'projects'])">Import</x-ui.button><x-ui.button icon="plus" :href="route('projects.create')">Add project</x-ui.button>@endif
     </x-layout.page-header>
     @if ($projects->isEmpty())
         <x-ui.card as="div"><x-ui.empty-state title="No projects yet" icon="building">Leads can be saved as "Any / not sure" until the first project is added.</x-ui.empty-state></x-ui.card>

@@ -74,6 +74,12 @@ class Project extends Model
         return $this->hasMany(Lead::class);
     }
 
+    /** @return HasMany<ProjectAlias, $this> */
+    public function aliases(): HasMany
+    {
+        return $this->hasMany(ProjectAlias::class)->orderBy('alias');
+    }
+
     /** @return HasMany<Tower, $this> */
     public function towers(): HasMany
     {

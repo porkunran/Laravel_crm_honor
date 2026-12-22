@@ -5,6 +5,7 @@ namespace App\Livewire\Leads;
 use App\Actions\Activities\AddNote;
 use App\Actions\Leads\AddLeadToAnotherProject;
 use App\Actions\Leads\AssignLead;
+use App\Actions\Leads\SetLeadProject;
 use App\Actions\Partners\ClaimLeadForPartner;
 use App\Livewire\Concerns\WithLeadSheet;
 use App\Models\ChannelPartner;
@@ -23,7 +24,7 @@ class ExtrasSheet extends Component
 
     public const LABELS = ['note' => 'Note', 'project_id' => 'Project', 'owner_id' => 'Owner', 'partner_id' => 'Broker'];
 
-    public const TITLES = ['note' => 'Add a note', 'project' => 'Add to another project', 'owner' => 'Change owner', 'broker' => 'Add a broker'];
+    public const TITLES = ['note' => 'Add a note', 'first_project' => 'Choose the project', 'project' => 'Add to another project', 'owner' => 'Change owner', 'broker' => 'Add a broker'];
 
     #[Locked]
     public string $mode = 'note';
@@ -50,7 +51,7 @@ class ExtrasSheet extends Component
         $this->mode = $mode;
     }
 
-    public function save(AddNote $addNote, AddLeadToAnotherProject $addToProject, AssignLead $assign, ClaimLeadForPartner $claimLead): void
+    public function save(AddNote $addNote, AddLeadToAnotherProject $addToProject, AssignLead $assign, ClaimLeadForPartner $claimLead, SetLeadProject $setProject): void
     {
         $lead = $this->lead();
 
@@ -63,6 +64,17 @@ class ExtrasSheet extends Component
 
             session()->flash('snackbar', "Second lead {$new->code} created and linked");
             $this->redirectRoute('leads.show', $new);
+
+            return;
+        }
+
+        if ($this->mode === 'first_project') {
+            $this->submit(function () use ($lead, $setProject) {
+                $this->validate(['project_id' => ['required', 'integer', Rule::in(array_keys($this->projects()))]], ['project_id.*' => 'Choose a project']);
+                $setProject->handle($lead, Project::findOrFail($this->project_id), $this->actor());
+            });
+
+            $this->saved('Project saved');
 
             return;
         }
@@ -104,7 +116,7 @@ class ExtrasSheet extends Component
     {
         return view('livewire.leads.extras-sheet', [
             'lead' => $this->open ? $this->lead() : null,
-            'projects' => $this->open && $this->mode === 'project' ? $this->projects() : [],
+            'projects' => $this->open && in_array($this->mode, ['project', 'first_project'], true) ? $this->projects() : [],
             'brokers' => $this->open && $this->mode === 'broker' ? ChannelPartner::choices() : [],
             'people' => $this->open && $this->mode === 'owner' ? $this->people() : [],
         ]);

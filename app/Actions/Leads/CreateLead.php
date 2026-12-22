@@ -28,14 +28,16 @@ class CreateLead
     public function __construct(private readonly OpenLead $openLead, private readonly SaveRequirement $saveRequirement, private readonly ClaimLeadForPartner $claimForPartner, private readonly LogActivity $log) {}
 
     /**
-     * @param  array{name: string, mobile: string, email?: string|null, source_id: int, channel_partner_id?: int|null, project_id?: int|null, message?: string|null, bhk?: int|null, budget_min?: int|null, budget_max?: int|null, locality_ids?: list<int>}  $data
+     * @param  array{name: string, mobile: string, email?: string|null, source_id: int, channel_partner_id?: int|null, project_id?: int|null, message?: string|null, bhk?: int|null, budget_min?: int|null, budget_max?: int|null, locality_ids?: list<int>, form_name?: string|null, project_unknown?: bool}  $data
+     * @param  User|null  $owner  who gets it when the customer has no owner yet; by the rules when null
+     * @param  bool  $inBulk  one of many from a file: no alert for each, and no first-response clock on an old list
      * @return Lead check wasRecentlyCreated: false means the enquiry was added to a lead that was already open
      */
-    public function handle(array $data, ?NextStep $next, ?User $actor): Lead
+    public function handle(array $data, ?NextStep $next, ?User $actor, ?User $owner = null, bool $inBulk = false): Lead
     {
         $phone = PhoneNumber::toE164($data['mobile']) ?? throw ValidationException::withMessages(['mobile' => 'Enter a 10-digit mobile number']);
 
-        return DB::transaction(function () use ($data, $phone, $next, $actor) {
+        return DB::transaction(function () use ($data, $phone, $next, $actor, $owner, $inBulk) {
             $customer = Customer::withTrashed()->createOrFirst(['primary_phone' => $phone], ['name' => trim($data['name']), 'email' => Str::lower($data['email'] ?? '') ?: null]);
             $customer = Customer::withTrashed()->lockForUpdate()->findOrFail($customer->id);
 
@@ -51,14 +53,15 @@ class CreateLead
             $open = $customer->leads()->open()->where('project_id', $projectId)->first();
 
             if ($open) {
-                $this->repeat($open, $data, $actor);
+                $this->repeat($open, $data, $actor, $inBulk);
                 $this->claim($open, $data, $actor);
 
                 return $open;
             }
 
             $requirement = $this->saveRequirement->handle($customer, null, $data, null);
-            $created = $this->openLead->handle($customer, $projectId, $data['source_id'], $requirement, $data['message'] ?? null, $next, $actor, $customer->leads()->latest('id')->first());
+            $created = $this->openLead->handle($customer, $projectId, $data['source_id'], $requirement, $data['message'] ?? null, $next, $actor, $customer->leads()->latest('id')->first(),
+                owner: $customer->owner_id ? null : $owner, arrival: array_intersect_key($data, array_flip(['form_name', 'project_unknown'])), inBulk: $inBulk);
             $this->claim($created, $data, $actor, isNewLead: true);
             $created->wasRecentlyCreated = true;
 
@@ -67,13 +70,16 @@ class CreateLead
     }
 
     /** @param  array<string, mixed>  $data */
-    private function repeat(Lead $lead, array $data, ?User $actor): void
+    private function repeat(Lead $lead, array $data, ?User $actor, bool $inBulk): void
     {
-        $source = LeadSource::withTrashed()->findOrFail($data['source_id'])->name;
+        $source = implode(' · ', array_filter([LeadSource::withTrashed()->findOrFail($data['source_id'])->name, $data['form_name'] ?? null]));
         $wanted = new CustomerRequirement(array_intersect_key($data, array_flip(['bhk', 'budget_min', 'budget_max'])));
 
         $this->log->handle($lead, ActivityType::Enquiry, "Enquired again: {$source}", $actor, implode("\n", array_filter([$wanted->bhkLabel(), $wanted->budgetLabel(), $data['message'] ?? null])));
-        event(new EnquiryRepeated($lead, $actor));
+
+        if (! $inBulk) {
+            event(new EnquiryRepeated($lead, $actor));
+        }
     }
 
     /**

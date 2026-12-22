@@ -20,6 +20,7 @@
                         <button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'note' })"><x-ui.icon name="edit" />Add a note</button>
                         <button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-visit', { lead: {{ $lead->id }} })"><x-ui.icon name="flag" />{{ $lead->nextVisit ? 'Open site visit' : 'Plan a site visit' }}</button>
                         @unless ($lead->channelPartner || $lead->pendingClaim)<button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'broker' })"><x-ui.icon name="briefcase" />Add a broker</button>@endunless
+                        @if ($lead->project_unknown && ! $lead->project_id)<button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'first_project' })"><x-ui.icon name="building" />Choose the project</button>@endif
                         <button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'project' })"><x-ui.icon name="building" />Add to another project</button>
                         <button type="button" class="{{ $menu }}" wire:click="togglePriority"><x-ui.icon name="star" />{{ $lead->is_high_priority ? 'Remove high priority' : 'Mark high priority' }}</button>
                         @if ($canAssign)<button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'owner' })"><x-ui.icon name="users" />Change owner</button>@endif
@@ -111,7 +112,7 @@
 
             @if ($tab === 'details')
                 <dl class="grid gap-3 text-sm sm:grid-cols-2">
-                    @foreach (['Mobile' => PhoneNumber::display($customer->primary_phone), 'Email' => $customer->email, 'Source' => $lead->source->name, 'Broker' => $lead->channelPartner?->label() ?? 'None', 'Received' => $lead->created_at->format('d/m/Y, g:i a'), 'First contacted' => $lead->first_contacted_at?->format('d/m/Y, g:i a'), 'Location of project' => $lead->project?->locality?->name] as $label => $value)
+                    @foreach (['Mobile' => PhoneNumber::display($customer->primary_phone), 'Email' => $customer->email, 'Source' => implode(' · ', array_filter([$lead->source->name, $lead->form_name])), 'Broker' => $lead->channelPartner?->label() ?? 'None', 'Received' => $lead->created_at->format('d/m/Y, g:i a'), 'First contacted' => $lead->first_contacted_at?->format('d/m/Y, g:i a'), 'Location of project' => $lead->project?->locality?->name] as $label => $value)
                         <div><dt class="text-xs text-muted">{{ $label }}</dt><dd class="num break-words font-semibold">{{ $value ?: 'Not known' }}</dd></div>
                     @endforeach
                     @if ($lead->message)<div class="sm:col-span-2"><dt class="text-xs text-muted">Original message</dt><dd class="whitespace-pre-line">{{ $lead->message }}</dd></div>@endif

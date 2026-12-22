@@ -1,8 +1,14 @@
-<div class="flex flex-col gap-4">
+<div class="flex flex-col gap-4" @unless ($selecting || $filtersOpen) wire:poll.30s @endunless>
     <x-layout.page-header title="Leads">
         @if ($isManager && ! $selecting)<x-ui.button variant="secondary" icon="users" wire:click="startSelecting">Reassign</x-ui.button>@endif
+        @if ($mayImport)<x-ui.button variant="secondary" icon="download" :href="route('imports')" class="max-sm:hidden">Import</x-ui.button>@endif
         <x-ui.button variant="secondary" icon="filter" x-on:click="$wire.filtersOpen = true">Filters @if ($activeFilters)<span class="num rounded-full bg-brand px-1.5 text-[11px] text-on-brand">{{ $activeFilters }}</span><span class="sr-only">applied</span>@endif</x-ui.button>
     </x-layout.page-header>
+
+    @if ($arrived)
+        <x-ui.banner icon="bell"><b class="num">{{ array_sum($arrived) }} new {{ array_sum($arrived) === 1 ? 'lead' : 'leads' }}</b> since you opened this list: {{ collect($arrived)->map(fn ($total, $name) => "{$total} from {$name}")->implode(', ') }}
+            <x-slot:action><x-ui.button size="sm" wire:click="seeNew">Show</x-ui.button></x-slot:action></x-ui.banner>
+    @endif
 
     <label class="relative block">
         <span class="sr-only">Search leads</span>
@@ -54,7 +60,7 @@
                     <td><a href="{{ route('leads.show', $lead) }}" class="font-semibold after:absolute after:inset-0">{{ $lead->customer->name }}</a><span class="num block text-xs text-muted">{{ $lead->code }} · {{ \App\Domain\Support\PhoneNumber::display($lead->customer->primary_phone) }}</span></td>
                     <td>{{ $lead->projectName() }}<span class="num block text-xs text-muted">{{ $lead->requirement?->summary() }}</span></td>
                     <td><span class="flex flex-wrap gap-1"><x-crm.lead-badges :$lead :stale="$lead->isStale($staleDays)" /></span></td>
-                    <td class="whitespace-nowrap">{{ $lead->source->name }}</td>
+                    <td><span class="whitespace-nowrap">{{ $lead->source->name }}</span>@if ($lead->form_name)<span class="block max-w-44 truncate text-xs text-muted" title="{{ $lead->form_name }}">{{ $lead->form_name }}</span>@endif</td>
                     @if ($isManager)<td>{{ $lead->owner->name ?? 'No owner' }}</td>@endif
                     <td>@if ($lead->isOpen())<x-crm.due :follow-up="$lead->nextFollowUp" /><span class="block text-xs text-muted">{{ $lead->nextFollowUp?->title }}</span>@else<span class="num">{{ $lead->closed_at->format('d/m/Y') }}</span><span class="block text-xs text-muted">{{ $lead->closeReason() }}</span>@endif</td>
                 </tr>

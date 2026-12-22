@@ -52,7 +52,7 @@ Approved with the Milestone 1 plan. Where another document disagrees with this f
 | Shared hosts often disable `proc_open`, which background scheduling needs | Run the queue inside the scheduler process, so it is not needed |
 | 30-second polling would keep every session alive, so the 30-minute timeout never fires | Count only real user actions as activity |
 | Medians cannot be summed from daily rows, and win/loss needs detail `daily_metrics` lacks | Counts and money come from `daily_metrics`. Medians and win/loss splits query leads directly |
-| An embedded website form cannot hide an HMAC secret | HMAC for server-to-server posts. The embedded form is hosted by the CRM with Turnstile |
+| An embedded website form cannot hide an HMAC secret | HMAC for server-to-server posts. The embedded form is hosted by the CRM, with Turnstile when its keys are entered |
 | 60 webhooks a minute per source could reject Meta or WhatsApp bursts | Limit applies to the public API. Correctly signed webhooks get a much higher limit |
 | Undo import vs history that can never be deleted | Undo removes only untouched records. Anything worked on since is kept and listed |
 | Erasing a customer must also cover copies | Also clears message text, raw payloads, import rows and KYC files |
@@ -94,11 +94,47 @@ Approved with the Milestone 1 plan. Where another document disagrees with this f
 - "Add to another project" carries the broker's credit over.
 - Refused and waiting claims are kept. The enquiry itself is always saved.
 
+## Milestone 4: lead sources, imports, WhatsApp
+
+**Automatic leads**
+
+- The mobile number decides who the customer is. The email decides only when no usable mobile came and exactly one customer has it.
+- No name or no usable mobile, or a customer who asked not to be contacted: the enquiry waits in the review queue.
+- An unknown project does not stop a lead. It is marked "Incomplete: project", what they asked about is kept in the message, and the executive chooses the project.
+- Lines of a WhatsApp chat join the customer's open lead instead of counting as new enquiries. Messages from our own people's numbers are ignored.
+- Only admins see Integrations and the review queue.
+
+**WhatsApp**
+
+- Free text only within 24 hours of the customer's last message, as WhatsApp requires. After that only an approved template, and only to customers who agreed. Writing to us counts as agreeing; otherwise the executive ticks it and is recorded. "Do not contact" withdraws it.
+- Click-to-chat stays available next to sending from the CRM.
+- WhatsApp alerts to executives (new lead, overdue; matches in Milestone 5) wait until 9 am when they arise at night.
+
+**Excel**
+
+- Imported leads do not start the 15-minute first-response clock, and each executive gets one alert for the whole file. If the importer ticks "These are new enquiries — start the first-call timer" (off by default), every row follows the normal live-lead rules: clock, escalation, and an alert for each lead.
+- Managers and admins import leads. Only admins import projects, and only admins undo.
+- "Update" changes name and email only, and only for customers the importer may edit.
+- Imported units can only be Available. Units already sold are entered as bookings.
+- Undo removes only what nobody has worked on since, for 24 hours.
+
+**Kept for**
+
+- Raw content 180 days, ignored emails 30 days, waiting enquiries until decided. Import files 180 days, or 30 if never imported.
+
+**Ready-made website form**
+
+- Hosted by the CRM and pasted into any website as one script or iframe line. Name and mobile are needed; email, project, budget and message are optional.
+- It has no login or cookies, because browsers block those inside other websites. A token signed with the website secret takes their place.
+- Spam: hidden field, 3-second minimum, limits per visitor, and Cloudflare Turnstile once its free keys are entered. If Cloudflare does not answer, the enquiry is let through.
+- What the hidden field catches is kept under Ignored for 30 days. Other stopped visitors see why and keep what they typed.
+- Numbers from outside India are accepted, as for other automatic leads.
+
 ## Tools and setup
 
 - Packages added to the approved list: `laravel/fortify`; for tests only, `pest-plugin-laravel`, `pest-plugin-livewire` and `pest-plugin-browser`.
 - Pest 4 and activitylog 4, because their next versions need PHP 8.4. Playwright is pinned to 1.59.1: the Pest browser plugin cannot start newer versions.
 - Local MySQL 8.4 from Homebrew on port 3307. XAMPP's MariaDB is not used.
 - This folder has its own Git repository.
-- `webklex/laravel-imap` is installed in Milestone 4. `maatwebsite/excel` 4 came one milestone early, for the unit upload.
+- `maatwebsite/excel` 4 came one milestone early, for the unit upload.
 - The menu lists only screens that exist. Matches and Reports arrive with their milestones.

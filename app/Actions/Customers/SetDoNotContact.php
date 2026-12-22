@@ -28,6 +28,10 @@ class SetDoNotContact
             $customer->update(['do_not_contact_at' => $on ? now() : null]);
             $this->log->handle($customer, ActivityType::Details, 'Do not contact: '.($on ? 'on' : 'off'), $actor);
 
+            if ($on) {
+                $customer->consents()->whereNull('withdrawn_at')->update(['withdrawn_at' => now()]);
+            }
+
             // Closing the first one as opted out closes the rest.
             if ($on && $lead = $customer->leads()->open()->first()) {
                 $this->closeLead->handle($lead, SystemStage::Lost, ['reason_id' => $this->masterData->option('lost_reason.opted_out')->id], $actor);

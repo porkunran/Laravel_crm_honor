@@ -12,6 +12,8 @@ enum PermissionName: string
     case ApproveCommissions = 'commissions.approve';
     case ManageBookingDocuments = 'booking_documents.manage';
     case ManageMasterData = 'master_data.manage';
+    case ImportLeads = 'leads.import';
+    case ManageIntegrations = 'integrations.manage';
     case ManageSettings = 'settings.manage';
     case ViewAudit = 'audit.view';
     case ViewStyleguide = 'styleguide.view';

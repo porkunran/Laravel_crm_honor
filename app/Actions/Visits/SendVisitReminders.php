@@ -2,9 +2,11 @@
 
 namespace App\Actions\Visits;
 
+use App\Actions\WhatsApp\SendVisitWhatsApp;
 use App\Domain\Support\DateText;
 use App\Enums\AlertKind;
 use App\Enums\VisitStatus;
+use App\Jobs\SendVisitReminderOnWhatsApp;
 use App\Mail\VisitMessage;
 use App\Models\SiteVisit;
 use App\Notifications\LeadAlert;
@@ -46,8 +48,18 @@ class SendVisitReminders
                             Mail::to($visit->customer->email)->queue((new VisitMessage($visit, $kind))->afterCommit());
                         }
 
+                        $messaged = SendVisitWhatsApp::isPossibleFor($visit);
+
+                        if ($messaged) {
+                            SendVisitReminderOnWhatsApp::dispatch($visit)->afterCommit();
+                        }
+
                         $visit->assignee?->notify(new LeadAlert(AlertKind::VisitReminder, "Visit {$kind}: {$visit->customer->name}",
-                            DateText::moment($visit->scheduled_at)." · {$visit->projectName()} · ".($emailed ? 'Reminder emailed. WhatsApp them too.' : 'No email on file: remind them on WhatsApp.'),
+                            DateText::moment($visit->scheduled_at)." · {$visit->projectName()} · ".match (true) {
+                                $messaged => 'Reminder sent on WhatsApp'.($emailed ? ' and by email.' : '.'),
+                                $emailed => 'Reminder emailed. WhatsApp them too.',
+                                default => 'No email on file: remind them on WhatsApp.',
+                            },
                             route('leads.show', $visit->lead_id, absolute: false)));
                     });
                 }

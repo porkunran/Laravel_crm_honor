@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Dashboard;
 
+use App\Enums\EventStatus;
 use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Listeners\RecordAuthentication;
 use App\Models\ChannelPartner;
+use App\Models\InboundEvent;
+use App\Models\Integration;
 use App\Models\Team;
 use App\Models\User;
 use App\Queries\BookingListQuery;
@@ -52,6 +55,8 @@ class Home extends Component
                 ['Bookings with overdue payments', $bookings->get($user, 'overdue')->count(), route('bookings.index', ['show' => 'overdue']), 'danger'],
                 ['Broker claims to decide', $user->can('viewAny', ChannelPartner::class) ? $partners->claims($user)->count() : 0, route('partners'), 'warning'],
                 ['Leads with no owner', $user->can(PermissionName::ViewTeam->value) ? $counts['unassigned'] : 0, route('leads.index', ['show' => 'unassigned']), 'warning'],
+                ['Enquiries to review', $user->can('viewAny', InboundEvent::class) ? InboundEvent::query()->where('status', EventStatus::Review)->count() : 0, route('settings.integrations').'#review', 'warning'],
+                ['Integrations with a problem', $user->can('viewAny', Integration::class) ? Integration::query()->where('is_enabled', true)->whereNotNull('last_error')->count() : 0, route('settings.integrations'), 'danger'],
                 ['Stale leads', $counts['stale'], route('leads.index', ['show' => 'stale']), 'neutral'],
             ], fn (array $row) => $row[1] > 0),
             'openLeads' => $counts['all'],

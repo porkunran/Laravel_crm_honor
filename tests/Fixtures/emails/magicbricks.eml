@@ -1,0 +1,10 @@
+From: Alerts <alerts@email.magicbricks.com>
+To: leads@example.com
+Subject: Nisha is interested in your property
+Date: Tue, 08 Dec 2026 10:15:00 +0530
+Message-ID: <magicbricks@sample.test>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<html><head><style>.a{color:red}</style></head><body><h2>New enquiry</h2><table><tr><td><b>Name</b></td><td>:</td><td>Nisha Prakash</td></tr><tr><td>Mobile No</td><td>:</td><td>9840066666</td></tr><tr><td>Email</td><td>:</td><td>nisha@example.com</td></tr><tr><td>Project</td><td>:</td><td>Skyline OMR</td></tr><tr><td>Requirement</td><td>:</td><td>Ready to move &amp; near school</td></tr></table></body></html>

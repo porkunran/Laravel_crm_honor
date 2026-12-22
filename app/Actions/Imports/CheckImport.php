@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Actions\Imports;
+
+use App\Domain\Imports\ImportColumns;
+use App\Domain\Imports\LeadRows;
+use App\Domain\Imports\ProjectRows;
+use App\Domain\Imports\RowCheck;
+use App\Domain\Imports\WorkbookReader;
+use App\Domain\Support\MasterData;
+use App\Domain\Support\WorkingHours;
+use App\Enums\ImportKind;
+use App\Enums\ImportRowStatus;
+use App\Enums\ImportStatus;
+use App\Models\Import;
+use App\Models\ImportMapping;
+use App\Models\ImportRow;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+
+/** Reads every row with the chosen columns and checks it. Nothing is added to the CRM yet. */
+class CheckImport
+{
+    public function __construct(private readonly WorkbookReader $reader, private readonly WorkingHours $hours, private readonly MasterData $masterData) {}
+
+    /** @param  array<string, array<string, int|null>>  $mapping  column number for each field, by sheet */
+    public function handle(Import $import, array $mapping, User $actor): void
+    {
+        $sheets = $this->reader->read($import->kind, Storage::path((string) $import->path));
+        $mapping = $this->validMapping($import, $sheets, $mapping);
+        $check = $this->checker($import);
+        $signature = StartImport::signature($sheets);
+
+        DB::transaction(function () use ($import, $mapping, $sheets, $check, $signature, $actor) {
+            $import = $this->lock($import);
+            $import->rows()->delete();
+            $seen = [];
+
+            // Saved in parts: thousands of checked rows at once need more memory than shared hosting gives.
+            foreach ($sheets as $sheet => $content) {
+                foreach (array_chunk($content['rows'], 250, preserve_keys: true) as $chunk) {
+                    $rows = [];
+
+                    foreach ($chunk as $number => $cells) {
+                        $data = array_map(fn (?int $column) => $column === null ? '' : ($cells[$column] ?? ''), $mapping[$sheet]);
+                        $rows[] = $this->values($check($sheet, $data), $sheet, $seen) + ['import_id' => $import->id, 'sheet' => $sheet, 'row_number' => $number, 'data' => json_encode($data), 'created_at' => now(), 'updated_at' => now()];
+                    }
+
+                    ImportRow::insert($rows);
+                }
+            }
+
+            $import->update(['mapping' => $mapping, 'status' => ImportStatus::Preview]);
+            ImportMapping::query()->updateOrCreate(['kind' => $import->kind->value, 'signature' => $signature], ['mapping' => $mapping, 'user_id' => $actor->id]);
+        });
+    }
+
+    /**
+     * Corrects cells of one row. In a project workbook that can also put right the rows that depend on it, so all are checked again.
+     *
+     * @param  array<string, string>  $values  by column
+     */
+    public function fix(ImportRow $row, array $values): void
+    {
+        DB::transaction(function () use ($row, $values) {
+            $import = $this->lock($row->import);
+            $row = $import->rows()->lockForUpdate()->findOrFail($row->id);
+            $fields = ImportColumns::sheets($import->kind)[$row->sheet]['columns'];
+            $row->update(['data' => array_map(fn (mixed $value) => trim(mb_substr((string) $value, 0, 5000)), array_intersect_key($values, $fields)) + ($row->data ?? [])]);
+
+            $check = $this->checker($import);
+            $seen = [];
+
+            foreach ($import->kind === ImportKind::Projects ? $import->rows()->orderBy('id')->get() : [$row] as $each) {
+                $each->update($this->values($check($each->sheet, $each->data ?? []), $each->sheet, $seen, encode: false));
+            }
+        });
+    }
+
+    /** @return callable(string, array<string, string>): RowCheck */
+    private function checker(Import $import): callable
+    {
+        if ($import->kind === ImportKind::Leads) {
+            $leads = new LeadRows($import->user, $this->hours);
+
+            return fn (string $sheet, array $data) => $leads->check($data);
+        }
+
+        return (new ProjectRows($this->masterData))->check(...);
+    }
+
+    /**
+     * @param  array<string, true>  $seen
+     * @return array{status: ImportRowStatus|string, problems: mixed, match_key: string|null, is_existing: bool}
+     */
+    private function values(RowCheck $check, string $sheet, array &$seen, bool $encode = true): array
+    {
+        $key = $check->matchKey ? "{$sheet}|{$check->matchKey}" : null;
+        $repeats = $key !== null && isset($seen[$key]);
+
+        if ($key !== null) {
+            $seen[$key] = true;
+        }
+
+        $status = $check->problems ? ImportRowStatus::Error : ImportRowStatus::Ready;
+
+        return [
+            'status' => $encode ? $status->value : $status,
+            'problems' => $check->problems ? ($encode ? json_encode($check->problems) : $check->problems) : null,
+            'match_key' => $check->matchKey ? mb_substr($check->matchKey, 0, 190) : null,
+            'is_existing' => $check->isExisting || $repeats,
+        ];
+    }
+
+    private function lock(Import $import): Import
+    {
+        $import = Import::query()->lockForUpdate()->findOrFail($import->id);
+
+        if (! in_array($import->status, [ImportStatus::Mapping, ImportStatus::Preview], true)) {
+            throw ValidationException::withMessages(['import' => 'This import has already started, so its rows can\'t be changed']);
+        }
+
+        return $import;
+    }
+
+    /**
+     * @param  array<string, array{headings: list<string>, rows: array<int, list<string>>}>  $sheets
+     * @param  array<string, array<string, int|null>>  $mapping
+     * @return array<string, array<string, int|null>>
+     */
+    private function validMapping(Import $import, array $sheets, array $mapping): array
+    {
+        $clean = [];
+        $errors = [];
+
+        foreach ($sheets as $sheet => $content) {
+            foreach (ImportColumns::sheets($import->kind)[$sheet]['columns'] as $field => $column) {
+                $chosen = $mapping[$sheet][$field] ?? null;
+                $clean[$sheet][$field] = $chosen !== null && isset($content['headings'][$chosen]) ? $chosen : null;
+
+                if ($column['required'] && $clean[$sheet][$field] === null && $content['rows']) {
+                    $errors["mapping.{$sheet}.{$field}"] = "Choose the column with the {$column['label']}";
+                }
+            }
+        }
+
+        return $errors ? throw ValidationException::withMessages($errors) : $clean;
+    }
+}

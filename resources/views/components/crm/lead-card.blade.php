@@ -7,7 +7,7 @@
         <span class="mt-0.5 block text-[13px] text-muted">{{ $lead->projectName() }}@if ($need = $lead->requirement?->summary()) · {{ $need }}@endif</span>
         <span class="mt-2 flex flex-wrap items-center gap-1.5">
             <x-crm.lead-badges :$lead :$stale />
-            <x-ui.badge>{{ $lead->source->name }}</x-ui.badge>
+            <x-ui.badge class="max-w-full"><span class="truncate">{{ $lead->source->name }}@if ($lead->form_name) · {{ $lead->form_name }}@endif</span></x-ui.badge>
             @if ($showOwner)<x-ui.badge>{{ $lead->owner->name ?? 'No owner' }}</x-ui.badge>@endif
             <x-crm.due :follow-up="$lead->nextFollowUp" class="ml-auto" />
             @if (! $lead->isOpen() && $lead->closeReason())<span class="ml-auto text-xs text-muted">{{ $lead->closeReason() }}</span>@endif
