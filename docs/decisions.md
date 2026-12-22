@@ -18,7 +18,7 @@ Approved with the Milestone 1 plan. Where another document disagrees with this f
 | --- | --- | --- |
 | 1 | Project is required, but Scenario 1 has a customer no project fits | "Any / not sure" (as in the design) is stored as no project. One such open lead per customer |
 | 2 | Nothing says what happens to a Won lead when its booking is cancelled | Lead becomes Lost, reason "Booking cancelled". Commission is reversed. The original booking still counts in its month; the cancellation is shown separately |
-| 3 | After 3 missed calls the lead goes to "manager review", but it must still have a next action | A "Manager review" follow-up is assigned to the manager |
+| 3 | When unanswered calls go to the manager, and what the next action is then | 3 retries: after 2 hours, the next day, then +3 days. The 4th missed call sets "Not responding" and gives the manager a "Manager review" follow-up. The gaps and the number of retries can be changed in Settings |
 | 4 | A 2-hour RNR retry or 15-minute alert can fall after 8 pm | It moves to 9 am the next day. The first-response clock runs only 9 am–8 pm |
 | 5 | Future prospects would be flagged stale after 7 days | Not stale until the revisit date passes |
 | 6 | "Do not contact" stops follow-up prompts, but open leads need one | Setting it closes the customer's open leads as Lost, "Opted out" |

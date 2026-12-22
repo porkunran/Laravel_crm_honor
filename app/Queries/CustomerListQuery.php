@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Queries;
+
+use App\Enums\SystemStage;
+use App\Models\Customer;
+use App\Models\Lead;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+
+/** The Customers list: everyone a person may see, narrowed by search, chip and owner. */
+final class CustomerListQuery
+{
+    public const CHIPS = ['all' => 'All', 'open' => 'Has open lead', 'lost' => 'Lost', 'future' => 'Future prospect'];
+
+    /** @return Builder<Customer> */
+    public function get(User $viewer, string $chip = 'all', string $search = '', string $owner = ''): Builder
+    {
+        return $this->filtered($viewer, $chip, $search, $owner)
+            ->with(['owner', 'leads' => fn ($query) => $query->with(['stage', 'callStatus', 'project'])->latest('id')])
+            ->orderBy('name')->orderBy('id');
+    }
+
+    /** @return array<string, int> how many customers each chip would show */
+    public function counts(User $viewer, string $search = '', string $owner = ''): array
+    {
+        return collect(self::CHIPS)->map(fn (string $label, string $chip) => $this->filtered($viewer, $chip, $search, $owner)->count())->all();
+    }
+
+    /** @return Builder<Customer> */
+    private function filtered(User $viewer, string $chip, string $search, string $owner): Builder
+    {
+        $query = Customer::query()->visibleTo($viewer)
+            ->when(trim($search) !== '', fn (Builder $query) => $query->where(fn (Builder $query) => CustomerSearch::apply($query, $search)))
+            ->when($owner !== '', fn (Builder $query) => $owner === 'none' ? $query->whereNull('owner_id') : $query->where('owner_id', (int) $owner));
+
+        return match ($chip) {
+            'open' => $query->whereIn('id', Lead::query()->open()->select('customer_id')),
+            // Lost and not back yet: someone with a newer open lead is being worked again.
+            'lost' => $query->whereIn('id', Lead::query()->withMeaning(SystemStage::Lost)->select('customer_id'))
+                ->whereNotIn('id', Lead::query()->open()->select('customer_id')),
+            'future' => $query->whereIn('id', Lead::query()->open()->whereRelation('callStatus', 'system_key', 'call_status.future_prospect')->select('customer_id')),
+            default => $query,
+        };
+    }
+}

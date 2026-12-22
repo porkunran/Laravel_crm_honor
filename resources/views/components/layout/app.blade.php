@@ -1,15 +1,20 @@
 @props(['title' => null])
 @php
-    use App\Models\{AuditEntry, MasterDataOption, Setting, Team, User};
+    use App\Models\{AuditEntry, Customer, Lead, MasterDataOption, Project, Setting, Team, User};
 
     // Only screens that exist are listed; later milestones add theirs here.
     $user = auth()->user();
     $settings = $user->can('viewAny', Setting::class);
     $items = array_filter([
         ['Home', 'home', 'home', 'home', true],
+        ['Leads', 'leads.index', 'list', 'leads.*', $user->can('viewAny', Lead::class)],
+        ['Follow-ups', 'follow-ups', 'calendar', 'follow-ups', true],
+        ['Customers', 'customers.index', 'inbox', 'customers.*', $user->can('viewAny', Customer::class)],
+        ['Pipeline', 'pipeline', 'board', 'pipeline', $user->can('viewAny', Lead::class)],
+        ['Projects', 'projects', 'building', 'projects', $user->can('viewAny', Project::class)],
         ['People', 'people', 'users', 'people', $user->can('viewAny', User::class)],
         ['Teams', 'teams', 'team', 'teams', $user->can('viewAny', Team::class)],
-        ['Lists', 'settings.lists', 'list', 'settings.lists', $user->can('viewAny', MasterDataOption::class)],
+        ['Lists', 'settings.lists', 'palette', 'settings.lists', $user->can('viewAny', MasterDataOption::class)],
         ['Locations', 'settings.locations', 'map-pin', 'settings.locations', $user->can('viewAny', MasterDataOption::class)],
         ['Settings', 'settings.general', 'settings', 'settings.general', $settings],
         ['Audit log', 'settings.audit', 'history', 'settings.audit', $user->can('viewAny', AuditEntry::class)],
@@ -37,12 +42,15 @@
 
         <div class="flex min-w-0 flex-1 flex-col">
             <x-ui.connection-banners />
-            <header class="flex items-center justify-between gap-3 px-4 pt-4 sm:justify-end sm:px-7">
-                <a href="{{ route('home') }}" aria-label="Home" class="flex size-control items-center sm:hidden"><span class="flex size-8 items-center justify-center rounded-[9px] bg-brand font-bold text-on-brand">H</span></a>
+            <header class="flex items-center gap-1 px-4 pt-4 sm:gap-3 sm:px-7">
+                <a href="{{ route('home') }}" aria-label="Home" class="mr-auto flex size-control items-center sm:hidden"><span class="flex size-8 items-center justify-center rounded-[9px] bg-brand font-bold text-on-brand">H</span></a>
+                <livewire:search.global-search />
+                <x-ui.button icon="plus" :href="route('leads.create')" class="ml-auto max-sm:hidden">Add lead</x-ui.button>
+                <livewire:notifications.bell />
                 <div x-data="{ open: false }" class="relative" x-on:click.outside="open = false" x-on:keydown.escape="open = false; $refs.trigger.focus()">
                     <button type="button" x-ref="trigger" x-on:click="open = ! open" x-bind:aria-expanded="open" class="flex min-h-control items-center gap-2 rounded-control pl-1 pr-2 hover:bg-sunken">
                         <x-ui.avatar :name="$user->name" class="size-9" />
-                        <span class="text-sm font-semibold max-sm:sr-only">{{ $user->name }}</span>
+                        <span class="text-sm font-semibold max-lg:sr-only">{{ $user->name }}</span>
                         <x-ui.icon name="chevron-down" class="size-4 text-muted" />
                     </button>
                     <div x-show="open" x-cloak x-transition.opacity class="absolute right-0 z-30 mt-1 w-60 rounded-control border border-line bg-surface p-1.5 shadow-pop">
@@ -53,7 +61,7 @@
                     </div>
                 </div>
             </header>
-            <main id="main" tabindex="-1" class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 pb-28 pt-3 outline-none sm:px-7 sm:pb-10">
+            <main id="main" tabindex="-1" @class(['mx-auto flex w-full flex-1 flex-col gap-5 px-4 pb-28 pt-3 outline-none sm:px-7 sm:pb-10', 'max-w-6xl' => ! request()->routeIs('pipeline')])>
                 {{ $slot }}
             </main>
         </div>

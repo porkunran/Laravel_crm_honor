@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             MasterDataSeeder::class,
             LocalitySeeder::class,
+            LeadSourceSeeder::class,
             AdminUserSeeder::class,
         ]);
     }

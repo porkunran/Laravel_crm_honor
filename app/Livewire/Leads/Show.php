@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Livewire\Leads;
+
+use App\Actions\Leads\SetLeadPriority;
+use App\Domain\Support\Settings;
+use App\Livewire\Concerns\WithFormFeedback;
+use App\Models\Lead;
+use App\Models\User;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
+use Livewire\Component;
+
+/** The lead workspace: who, what's next, one-tap actions and the full history. */
+#[On('lead-updated')]
+class Show extends Component
+{
+    use WithFormFeedback;
+
+    #[Locked]
+    public int $leadId;
+
+    public string $tab = 'activity';
+
+    public function mount(Lead $lead): void
+    {
+        $this->authorize('view', $lead);
+        $this->leadId = $lead->id;
+    }
+
+    public function togglePriority(SetLeadPriority $action): void
+    {
+        $lead = Lead::findOrFail($this->leadId);
+        $this->authorize('update', $lead);
+
+        /** @var User $actor */
+        $actor = Auth::user();
+        $action->handle($lead, ! $lead->is_high_priority, $actor);
+        $this->dispatch('lead-updated');
+    }
+
+    public function render(Settings $settings): View
+    {
+        $lead = Lead::with([
+            'customer.leads' => fn ($query) => $query->with(['project', 'stage', 'lostReason', 'disqualifyReason', 'owner'])->latest('id'),
+            'project.locality', 'requirement.localities', 'requirement.purpose', 'requirement.timeline', 'stage', 'callStatus', 'source', 'owner', 'nextFollowUp.assignee',
+            'previousLead.project', 'previousLead.stage', 'previousLead.lostReason', 'previousLead.disqualifyReason', 'lostReason', 'disqualifyReason', 'booking.project',
+        ])->findOrFail($this->leadId);
+        $this->authorize('view', $lead);
+
+        /** @var User $user */
+        $user = Auth::user();
+
+        return view('livewire.leads.show', [
+            'lead' => $lead,
+            'canWork' => $user->can('update', $lead),
+            'canAssign' => $user->can('assign', $lead),
+            'isStale' => $lead->isStale($settings->integer('leads.stale_days')),
+        ])->title("{$lead->customer->name} · {$lead->code}");
+    }
+}

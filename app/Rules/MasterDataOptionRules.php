@@ -7,6 +7,7 @@ use App\Enums\SystemStage;
 use App\Models\MasterDataGroup;
 use App\Models\MasterDataOption;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 final class MasterDataOptionRules
 {
@@ -20,6 +21,13 @@ final class MasterDataOptionRules
             'colour' => ['nullable', Rule::enum(BadgeColour::class)],
             'system_meaning' => [$needsMeaning ? 'required' : 'nullable', Rule::enum(SystemStage::class)],
         ];
+    }
+
+    /** The value must be an option of this list. */
+    public static function choice(string $group): Exists
+    {
+        return Rule::exists('master_data_options', 'id')->where(fn ($query) => $query
+            ->whereIn('group_id', MasterDataGroup::query()->where('key', $group)->select('id')));
     }
 
     /** @return array<string, string> */

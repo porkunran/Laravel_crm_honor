@@ -14,7 +14,7 @@ final class Settings
     /** @var array<string, mixed>|null */
     private ?array $stored = null;
 
-    /** @return array<string, array{label: string, help: string, type: string, rules: list<mixed>, default: mixed}> */
+    /** @return array<string, array{label: string, help: string, type: string, rules: list<mixed>, message?: string, default: mixed}> */
     public static function definitions(): array
     {
         return config('crm.settings');

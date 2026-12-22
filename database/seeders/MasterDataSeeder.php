@@ -10,11 +10,13 @@ use Illuminate\Database\Seeder;
 
 class MasterDataSeeder extends Seeder
 {
+    use AddsMissingRows;
+
     public function run(): void
     {
         $this->seedStages();
 
-        // Lead sources are their own table, added with leads in Milestone 2.
+        // Lead sources are their own table: see LeadSourceSeeder.
         $this->seedGroup('call_status', 'Call status', [
             'callback' => ['Callback', 'info'],
             'rnr' => ['RNR', 'warning'],
@@ -106,9 +108,7 @@ class MasterDataSeeder extends Seeder
         $group = MasterDataGroup::firstOrCreate(['key' => 'stage'], ['name' => 'Lead stages', 'is_system' => true]);
 
         foreach (SystemStage::cases() as $index => $stage) {
-            MasterDataOption::withTrashed()->firstOrCreate(['system_key' => 'stage.'.substr(strrchr($stage->value, '.') ?: '', 1)], [
-                'group_id' => $group->id,
-                'label' => $stage->label(),
+            $this->addMissing(MasterDataOption::withTrashed(), 'stage.'.substr(strrchr($stage->value, '.') ?: '', 1), ['group_id' => $group->id, 'label' => $stage->label()], [
                 'system_meaning' => $stage,
                 'phase' => $stage->phase(),
                 'colour' => $colours[$stage->value],
@@ -130,9 +130,7 @@ class MasterDataSeeder extends Seeder
         foreach ($options as $optionKey => $option) {
             $isLocked = $system || in_array($optionKey, $locked, true);
 
-            MasterDataOption::withTrashed()->firstOrCreate(['system_key' => "{$key}.{$optionKey}"], [
-                'group_id' => $group->id,
-                'label' => $option[0],
+            $this->addMissing(MasterDataOption::withTrashed(), "{$key}.{$optionKey}", ['group_id' => $group->id, 'label' => $option[0]], [
                 'colour' => $option[1] ?? null,
                 'sort_order' => ++$position,
                 'meta' => array_filter(['locked' => $isLocked] + ($option[2] ?? []), fn (mixed $value) => $value !== false) ?: null,

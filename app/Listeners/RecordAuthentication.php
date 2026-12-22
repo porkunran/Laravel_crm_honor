@@ -11,9 +11,12 @@ use Illuminate\Events\Dispatcher;
 
 class RecordAuthentication
 {
+    public const ALERTS_WAITING = 'alerts_waiting';
+
     public function login(Login $event): void
     {
         if ($event->user instanceof User) {
+            session()->put(self::ALERTS_WAITING, $event->user->unreadNotifications()->count());
             $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
             activity('auth')->causedBy($event->user)->event('login')->log('Signed in');
         }

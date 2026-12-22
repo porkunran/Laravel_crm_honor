@@ -91,6 +91,8 @@ Done when: report totals reconcile with list counts for a seeded test month; mat
 ```
 Milestone 6 — Go-live. 
 - Custom fields (typed value tables, filterable) on leads and customers.
+- Follow-ups calendar: drag a follow-up to another day to reschedule it (moved from Milestone 2; same rules as Move).
+- Lead sources screen for admins: add, rename, reorder, hide (moved from Milestone 2; sources with a system_key can't be removed).
 - Import existing lead sheet(s) using the Excel importer; verify counts.
 - Security pass: rate limits, webhook signatures, export permissions and logging, DPDP items (consent record, do-not-contact flag, erase/anonymize action).
 - Performance pass: indexes, N+1 check, dashboard queries under 1 s on seeded 50k leads.

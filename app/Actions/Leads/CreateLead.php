@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Actions\Leads;
+
+use App\Actions\Activities\LogActivity;
+use App\Actions\Customers\SaveRequirement;
+use App\Domain\Leads\NextStep;
+use App\Domain\Support\PhoneNumber;
+use App\Enums\ActivityType;
+use App\Events\EnquiryRepeated;
+use App\Models\Customer;
+use App\Models\CustomerRequirement;
+use App\Models\Lead;
+use App\Models\LeadSource;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Takes one enquiry from any source. The mobile number decides who it is: a known
+ * customer gets a new lead, or a new line on the lead they already have for that project.
+ */
+class CreateLead
+{
+    public function __construct(private readonly OpenLead $openLead, private readonly SaveRequirement $saveRequirement, private readonly LogActivity $log) {}
+
+    /**
+     * @param  array{name: string, mobile: string, email?: string|null, source_id: int, project_id?: int|null, message?: string|null, bhk?: int|null, budget_min?: int|null, budget_max?: int|null, locality_ids?: list<int>}  $data
+     * @return Lead check wasRecentlyCreated: false means the enquiry was added to a lead that was already open
+     */
+    public function handle(array $data, ?NextStep $next, ?User $actor): Lead
+    {
+        $phone = PhoneNumber::toE164($data['mobile']) ?? throw ValidationException::withMessages(['mobile' => 'Enter a 10-digit mobile number']);
+
+        return DB::transaction(function () use ($data, $phone, $next, $actor) {
+            $customer = Customer::withTrashed()->createOrFirst(['primary_phone' => $phone], ['name' => trim($data['name']), 'email' => Str::lower($data['email'] ?? '') ?: null]);
+            $customer = Customer::withTrashed()->lockForUpdate()->findOrFail($customer->id);
+
+            if ($customer->trashed()) {
+                $customer->restore();
+            }
+
+            if ($customer->do_not_contact_at) {
+                throw ValidationException::withMessages(['mobile' => 'This customer asked not to be contacted. Turn that off on their profile first, if they have enquired again.']);
+            }
+
+            $projectId = $data['project_id'] ?? null;
+            $open = $customer->leads()->open()->where('project_id', $projectId)->first();
+
+            if ($open) {
+                return $this->repeat($open, $data, $actor);
+            }
+
+            $requirement = $this->saveRequirement->handle($customer, null, $data, null);
+            $created = $this->openLead->handle($customer, $projectId, $data['source_id'], $requirement, $data['message'] ?? null, $next, $actor, $customer->leads()->latest('id')->first());
+            $created->wasRecentlyCreated = true;
+
+            return $created;
+        }, 3);
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function repeat(Lead $lead, array $data, ?User $actor): Lead
+    {
+        $source = LeadSource::withTrashed()->findOrFail($data['source_id'])->name;
+        $wanted = new CustomerRequirement(array_intersect_key($data, array_flip(['bhk', 'budget_min', 'budget_max'])));
+
+        $this->log->handle($lead, ActivityType::Enquiry, "Enquired again: {$source}", $actor, implode("\n", array_filter([$wanted->bhkLabel(), $wanted->budgetLabel(), $data['message'] ?? null])));
+        event(new EnquiryRepeated($lead, $actor));
+
+        return $lead;
+    }
+}

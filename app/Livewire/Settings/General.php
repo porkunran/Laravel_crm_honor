@@ -32,7 +32,7 @@ class General extends Component
     public function updated(string $property): void
     {
         if (array_key_exists($property, $this->settingRules())) {
-            $this->validateOnly($property, $this->settingRules(), attributes: $this->labels());
+            $this->validateOnly($property, $this->settingRules(), $this->messages(), attributes: $this->labels());
         }
     }
 
@@ -41,7 +41,7 @@ class General extends Component
         $this->authorize('create', Setting::class);
 
         $this->submit(function () use ($action) {
-            $data = $this->validate($this->settingRules(), attributes: $this->labels());
+            $data = $this->validate($this->settingRules(), $this->messages(), attributes: $this->labels());
             $values = [];
 
             foreach (array_keys(Settings::definitions()) as $key) {
@@ -70,6 +70,13 @@ class General extends Component
     private function settingRules(): array
     {
         return collect(Settings::definitions())->mapWithKeys(fn (array $definition, string $key) => ["values.{$this->field($key)}" => $definition['rules']])->all();
+    }
+
+    /** @return array<string, string> */
+    protected function messages(): array
+    {
+        return collect(Settings::definitions())->filter(fn (array $definition) => isset($definition['message']))
+            ->mapWithKeys(fn (array $definition, string $key) => ["values.{$this->field($key)}.*" => $definition['message']])->all();
     }
 
     /** @return array<string, string> */

@@ -36,6 +36,28 @@ final class Money
         return ($rupees < 0 ? '-' : '').'₹'.$rest.$lastThree;
     }
 
+    /**
+     * Reads what people type: 4500000, 45,00,000, 45 L, 45 lakh, 1.2 Cr. A small plain
+     * number is lakhs, because that is how budgets are spoken ("40" = ₹40,00,000).
+     */
+    public static function parse(?string $text): ?int
+    {
+        $text = strtolower(str_replace([',', '₹', ' '], '', (string) $text));
+
+        if (preg_match('/^(\d+(?:\.\d+)?)(l|lac|lacs|lakh|lakhs|cr|crore|crores)?$/', $text, $parts) !== 1) {
+            return null;
+        }
+
+        $unit = match (true) {
+            str_starts_with($parts[2] ?? '', 'l') => self::LAKH,
+            str_starts_with($parts[2] ?? '', 'c') => self::CRORE,
+            (float) $parts[1] < 1000 => self::LAKH,
+            default => 1,
+        };
+
+        return (int) round((float) $parts[1] * $unit);
+    }
+
     private static function unit(int $rupees, int $unit, int $decimals, string $suffix): string
     {
         $number = number_format(abs($rupees) / $unit, $decimals, '.', '');

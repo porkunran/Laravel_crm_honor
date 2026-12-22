@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Alerts\SendDueAlerts;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -9,6 +10,9 @@ use Illuminate\Support\Facades\Schedule;
 */
 
 Schedule::call(fn () => Artisan::call('auth:clear-resets'))->name('clear-password-resets')->dailyAt('03:10');
+
+// First-response, reminder and overdue alerts.
+Schedule::call(fn () => app(SendDueAlerts::class)->handle())->name('due-alerts')->everyMinute()->withoutOverlapping(5);
 
 // Keep this last: it works through the queue for up to 55 seconds.
 Schedule::call(fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--max-time' => 55, '--tries' => 3, '--backoff' => 30]))

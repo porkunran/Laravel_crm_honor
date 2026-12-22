@@ -17,10 +17,10 @@ class AuditLog extends Component
 {
     use WithPagination;
 
-    public const AREAS = ['auth' => 'Sign-in', 'users' => 'People', 'teams' => 'Teams', 'master_data' => 'Lists', 'localities' => 'Locations', 'settings' => 'Settings'];
+    public const AREAS = ['auth' => 'Sign-in', 'users' => 'People', 'teams' => 'Teams', 'master_data' => 'Lists', 'localities' => 'Locations', 'settings' => 'Settings', 'leads' => 'Leads', 'customers' => 'Customers', 'projects' => 'Projects', 'bookings' => 'Bookings'];
 
     /** Column names as people know them; anything else is shown as a plain word. */
-    public const FIELDS = ['phone' => 'Mobile', 'whatsapp_phone' => 'WhatsApp', 'is_active' => 'Active', 'takes_new_leads' => 'Gets new leads', 'label' => 'Name', 'system_meaning' => 'Meaning', 'aliases' => 'Other spellings', 'manager.name' => 'Manager', 'team.name' => 'Team', 'corridor.name' => 'Corridor'];
+    public const FIELDS = ['phone' => 'Mobile', 'whatsapp_phone' => 'WhatsApp', 'is_active' => 'Active', 'takes_new_leads' => 'Gets new leads', 'label' => 'Name', 'system_meaning' => 'Meaning', 'aliases' => 'Other spellings', 'manager.name' => 'Manager', 'team.name' => 'Team', 'corridor.name' => 'Corridor', 'primary_phone' => 'Mobile', 'do_not_contact_at' => 'Do not contact since', 'locality.name' => 'Location', 'unit_label' => 'Unit'];
 
     #[Url(except: '')]
     public string $area = '';

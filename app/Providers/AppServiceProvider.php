@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Domain\Support\MasterData;
 use App\Domain\Support\RequestReference;
 use App\Domain\Support\Settings;
 use App\Http\Middleware\EnsureAccountIsReady;
 use App\Listeners\RecordAuthentication;
+use App\Listeners\SendLeadAlerts;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -18,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(RequestReference::class);
         $this->app->scoped(Settings::class);
+        $this->app->scoped(MasterData::class);
     }
 
     public function boot(): void
@@ -25,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
 
         Event::subscribe(RecordAuthentication::class);
+        Event::subscribe(SendLeadAlerts::class);
 
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
 

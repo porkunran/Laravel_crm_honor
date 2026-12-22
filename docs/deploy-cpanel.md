@@ -19,7 +19,7 @@ The release is built on your computer and uploaded. The server needs no Node, Co
 4. On your computer, run `php artisan key:generate --show` and keep the result for `APP_KEY`. Never change it later: two-step sign-in secrets are encrypted with it.
 5. Build and upload (next section).
 6. Copy `.env.example` to `/home/ACCOUNT/crm/.env` and fill in `APP_KEY`, `APP_URL`, the database, the mail provider and `ADMIN_*`.
-7. Run the release command below once, with `php artisan db:seed --force` added after `migrate`.
+7. Run the release command below once.
 8. Add the permanent cron line, every minute:
 
    ```
@@ -50,8 +50,10 @@ On the server:
 3. Run the release command: over SSH, or as a cron job that you delete after it has run once.
 
    ```
-   cd /home/ACCOUNT/crm && /usr/local/bin/php artisan migrate --force && /usr/local/bin/php artisan optimize && /usr/local/bin/php artisan queue:restart
+   cd /home/ACCOUNT/crm && /usr/local/bin/php artisan migrate --force && /usr/local/bin/php artisan db:seed --force && /usr/local/bin/php artisan optimize && /usr/local/bin/php artisan queue:restart
    ```
+
+   `db:seed` adds new permissions, lead sources and list options. It never changes what admins edited in Lists.
 
    `optimize` rebuilds the cached settings, routes and screens. It is needed after every change to `.env`.
 4. Open `/up` (it should answer) and sign in.

@@ -13,13 +13,14 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
  * @property int $id
+ * @property string|null $system_key
  * @property int|null $parent_id
  * @property string $name
  * @property LocalityType $type
  * @property list<string>|null $aliases
  * @property bool $is_active
  */
-#[Fillable(['parent_id', 'name', 'type', 'aliases', 'is_active'])]
+#[Fillable(['system_key', 'parent_id', 'name', 'type', 'aliases', 'is_active'])]
 class Locality extends Model
 {
     use LogsActivity, SoftDeletes;

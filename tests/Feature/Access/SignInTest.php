@@ -13,7 +13,7 @@ test('an executive signs in and lands on Home', function () {
 
     $this->post('/login', ['email' => strtoupper($user->email), 'password' => 'password'])->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
-    $this->get('/')->assertOk()->assertSee('Your account is ready');
+    $this->get('/')->assertOk()->assertSee("Hello, {$user->name}");
 
     expect($user->fresh()->last_login_at)->not->toBeNull()
         ->and(AuditEntry::where('event', 'login')->where('causer_id', $user->id)->exists())->toBeTrue();

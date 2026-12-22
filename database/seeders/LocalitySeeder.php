@@ -5,9 +5,12 @@ namespace Database\Seeders;
 use App\Enums\LocalityType;
 use App\Models\Locality;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class LocalitySeeder extends Seeder
 {
+    use AddsMissingRows;
+
     /** Corridor → locality → other spellings seen in enquiries. */
     private const CHENNAI = [
         'OMR' => [
@@ -52,16 +55,11 @@ class LocalitySeeder extends Seeder
     public function run(): void
     {
         foreach (self::CHENNAI as $corridorName => $localities) {
-            $corridor = Locality::withTrashed()->firstOrCreate(
-                ['parent_id' => null, 'name' => $corridorName],
-                ['type' => LocalityType::Corridor],
-            );
+            $key = Str::slug($corridorName);
+            $corridor = $this->addMissing(Locality::withTrashed(), $key, ['parent_id' => null, 'name' => $corridorName], ['type' => LocalityType::Corridor]);
 
             foreach ($localities as $name => $aliases) {
-                Locality::withTrashed()->firstOrCreate(
-                    ['parent_id' => $corridor->id, 'name' => $name],
-                    ['type' => LocalityType::Locality, 'aliases' => $aliases],
-                );
+                $this->addMissing(Locality::withTrashed(), "{$key}.".Str::slug($name), ['parent_id' => $corridor->id, 'name' => $name], ['type' => LocalityType::Locality, 'aliases' => $aliases]);
             }
         }
     }

@@ -68,6 +68,15 @@
         </div>
     </x-ui.card>
 
+    <x-ui.card title="Choices and filters">
+        <div class="flex flex-col gap-5">
+            <x-ui.chips label="Bedrooms" name="sg_bhk" optional :options="[1 => '1 BHK', 2 => '2 BHK', 3 => '3 BHK', 4 => '4+']" :columns="4" />
+            <x-ui.chips label="Next follow-up" name="sg_next" :options="['tomorrow' => ['Tomorrow', '10 am'], 'pick' => ['Pick date', 'dd/mm/yyyy']]" :columns="3" />
+            <x-ui.segments label="Calendar view" name="sg_view" :options="['list' => 'Day', 'week' => 'Week', 'month' => 'Month']" />
+            <div class="flex flex-wrap gap-2"><x-ui.filter-chip active :count="24">All open</x-ui.filter-chip><x-ui.filter-chip danger :count="3">Overdue</x-ui.filter-chip><x-ui.filter-chip :count="5">New</x-ui.filter-chip></div>
+        </div>
+    </x-ui.card>
+
     <x-ui.card title="Badges">
         <div class="flex flex-wrap gap-2">@foreach ($colours as $colour)<x-ui.badge :$colour>{{ $colour->label() }}</x-ui.badge>@endforeach</div>
     </x-ui.card>

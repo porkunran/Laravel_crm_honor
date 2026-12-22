@@ -4,23 +4,52 @@ namespace App\Livewire\Dashboard;
 
 use App\Enums\PermissionName;
 use App\Enums\RoleName;
+use App\Listeners\RecordAuthentication;
 use App\Models\Team;
 use App\Models\User;
+use App\Queries\FollowUpAgenda;
+use App\Queries\LeadListQuery;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Title('Home')]
+#[On('lead-updated')]
 class Home extends Component
 {
-    public function render(): View
+    /** Alerts that arrived while the person was signed out; shown once after they sign in. */
+    #[Locked]
+    public int $waiting = 0;
+
+    public function mount(): void
+    {
+        $this->waiting = (int) session()->pull(RecordAuthentication::ALERTS_WAITING, 0);
+    }
+
+    public function render(LeadListQuery $leads, FollowUpAgenda $agenda): View
     {
         /** @var User $user */
         $user = Auth::user();
 
+        $counts = $leads->counts($user);
+        $overdue = $agenda->overdue($user);
+        $today = $agenda->due($user, CarbonImmutable::today(), CarbonImmutable::today()->endOfDay());
+
         return view('livewire.dashboard.home', [
             'user' => $user,
+            'attention' => array_filter([
+                ['New leads not contacted in time', $counts['late'], route('leads.index', ['show' => 'late']), 'danger'],
+                ['Overdue follow-ups', $counts['overdue'], route('follow-ups'), 'warning'],
+                ['Leads with no owner', $user->can(PermissionName::ViewTeam->value) ? $counts['unassigned'] : 0, route('leads.index', ['show' => 'unassigned']), 'warning'],
+                ['Stale leads', $counts['stale'], route('leads.index', ['show' => 'stale']), 'neutral'],
+            ], fn (array $row) => $row[1] > 0),
+            'openLeads' => $counts['all'],
+            'todayTotal' => $overdue->count() + $today->count(),
+            'followUps' => $overdue->concat($today)->take(6),
             'steps' => $user->can(PermissionName::ManageUsers->value) ? $this->setupSteps() : [],
         ]);
     }
