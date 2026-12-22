@@ -46,6 +46,7 @@ class AssignLead
 
             if ($next && $next->assigned_to === $from?->id) {
                 $next->update(['assigned_to' => $to?->id]);
+                $lead->nextVisit()->update(['assigned_to' => $to?->id]);
             }
 
             $customer = $lead->customer;

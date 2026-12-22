@@ -1,6 +1,6 @@
 @props(['title' => null])
 @php
-    use App\Models\{AuditEntry, Customer, Lead, MasterDataOption, Project, Setting, Team, User};
+    use App\Models\{AuditEntry, Booking, ChannelPartner, Customer, Lead, MasterDataOption, Project, Setting, SiteVisit, Team, User};
 
     // Only screens that exist are listed; later milestones add theirs here.
     $user = auth()->user();
@@ -11,7 +11,10 @@
         ['Follow-ups', 'follow-ups', 'calendar', 'follow-ups', true],
         ['Customers', 'customers.index', 'inbox', 'customers.*', $user->can('viewAny', Customer::class)],
         ['Pipeline', 'pipeline', 'board', 'pipeline', $user->can('viewAny', Lead::class)],
-        ['Projects', 'projects', 'building', 'projects', $user->can('viewAny', Project::class)],
+        ['Site visits', 'visits', 'flag', 'visits', $user->can('viewAny', SiteVisit::class)],
+        ['Projects', 'projects', 'building', 'projects*', $user->can('viewAny', Project::class)],
+        ['Bookings', 'bookings.index', 'rupee', 'bookings.*', $user->can('viewAny', Booking::class)],
+        ['Brokers', 'partners', 'briefcase', 'partners', $user->can('viewAny', ChannelPartner::class)],
         ['People', 'people', 'users', 'people', $user->can('viewAny', User::class)],
         ['Teams', 'teams', 'team', 'teams', $user->can('viewAny', Team::class)],
         ['Lists', 'settings.lists', 'palette', 'settings.lists', $user->can('viewAny', MasterDataOption::class)],
@@ -26,7 +29,8 @@
 <x-layout.base :$title>
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold">Skip to content</a>
 
-    <div class="flex min-h-dvh">
+    {{-- Sheets that open WhatsApp send the link here. --}}
+    <div class="flex min-h-dvh" x-data x-on:open-link.window="window.open($event.detail.url, '_blank', 'noopener') || (window.location.href = $event.detail.url)">
         {{-- Sidebar: icons only on tablets, labels from 1024px --}}
         <aside class="sticky top-0 hidden h-dvh w-[4.5rem] shrink-0 flex-col gap-1 overflow-y-auto border-r border-line bg-surface p-3 sm:flex lg:w-60">
             <a href="{{ route('home') }}" class="mb-4 flex min-h-control items-center gap-2.5 px-1.5 font-bold">
@@ -70,7 +74,7 @@
     {{-- Bottom navigation on phones --}}
     <nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden" x-data="{ more: false }" x-on:click.outside="more = false" x-on:keydown.escape="more = false">
         @if ($overflow)
-            <div x-show="more" x-cloak x-transition.opacity id="more-menu" class="absolute bottom-full right-2 mb-2 w-60 rounded-control border border-line bg-surface p-1.5 shadow-pop">
+            <div x-show="more" x-cloak x-transition.opacity id="more-menu" class="absolute bottom-full right-2 mb-2 max-h-[70dvh] w-60 overflow-y-auto rounded-control border border-line bg-surface p-1.5 shadow-pop">
                 @foreach ($overflow as [$label, $route, $icon, $active])
                     <a href="{{ route($route) }}" @if (request()->routeIs($active)) aria-current="page" @endif class="{{ $link }}"><x-ui.icon :name="$icon" />{{ $label }}</a>
                 @endforeach

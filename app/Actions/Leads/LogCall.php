@@ -4,6 +4,7 @@ namespace App\Actions\Leads;
 
 use App\Actions\Activities\LogActivity;
 use App\Actions\FollowUps\SetNextAction;
+use App\Actions\Partners\ClaimLeadForPartner;
 use App\Domain\Leads\LeadLock;
 use App\Domain\Leads\ManagerResolver;
 use App\Domain\Leads\NextStep;
@@ -15,6 +16,7 @@ use App\Enums\FollowUpStatus;
 use App\Enums\FollowUpType;
 use App\Enums\SystemStage;
 use App\Events\ManagerReviewNeeded;
+use App\Models\ChannelPartner;
 use App\Models\FollowUp;
 use App\Models\Lead;
 use App\Models\MasterDataOption;
@@ -36,15 +38,21 @@ class LogCall
         private readonly ManagerResolver $managers,
         private readonly WorkingHours $hours,
         private readonly MasterData $masterData,
+        private readonly ClaimLeadForPartner $claimForPartner,
     ) {}
 
     /**
      * @param  NextStep|null  $next  needed unless the outcome decides it (RNR) or closes the lead
      * @param  bool  $keepCurrent  leave the next action that is already planned, such as a visit
+     * @param  ChannelPartner|null  $broker  who brought the customer, asked for while a broker lead has no name
      */
-    public function handle(Lead $lead, MasterDataOption $outcome, User $actor, ?string $note = null, ?NextStep $next = null, bool $keepCurrent = false, ?int $lostReasonId = null): Lead
+    public function handle(Lead $lead, MasterDataOption $outcome, User $actor, ?string $note = null, ?NextStep $next = null, bool $keepCurrent = false, ?int $lostReasonId = null, ?ChannelPartner $broker = null): Lead
     {
-        return DB::transaction(function () use ($lead, $outcome, $actor, $note, $next, $keepCurrent, $lostReasonId) {
+        return DB::transaction(function () use ($lead, $outcome, $actor, $note, $next, $keepCurrent, $lostReasonId, $broker) {
+            if ($broker) {
+                $this->claimForPartner->handle($lead, $broker, $actor);
+            }
+
             $lead = LeadLock::open($lead);
             $key = (string) $outcome->system_key;
 
@@ -109,16 +117,19 @@ class LogCall
         $manager = $this->managers->for($lead->owner);
         $review = new NextStep(FollowUpType::ManagerReview, $this->hours->clamp(CarbonImmutable::now()->addHour()), "Manager review: {$missed} calls not answered");
 
-        $this->setNextAction->handle($lead, $review, $actor, $manager);
+        $this->setNextAction->handle($lead, $review, $actor, $manager, finishAs: $this->replacing($lead));
         event(new ManagerReviewNeeded($lead, $manager));
     }
 
     private function plan(Lead $lead, NextStep $next, User $actor): void
     {
-        // A visit that gets replaced by a call did not happen, so it isn't "done".
-        $wasVisit = $lead->nextFollowUp()->first()?->type === FollowUpType::Visit;
+        $this->setNextAction->handle($lead, $next, $actor, finishAs: $this->replacing($lead));
+    }
 
-        $this->setNextAction->handle($lead, $next, $actor, finishAs: $wasVisit ? FollowUpStatus::Cancelled : FollowUpStatus::Done);
+    /** A visit that gets replaced by a call did not happen, so it isn't "done". */
+    private function replacing(Lead $lead): FollowUpStatus
+    {
+        return $lead->nextFollowUp()->first()?->type === FollowUpType::Visit ? FollowUpStatus::Cancelled : FollowUpStatus::Done;
     }
 
     private function keepOrRequire(Lead $lead, ?NextStep $next, bool $keepCurrent): ?NextStep

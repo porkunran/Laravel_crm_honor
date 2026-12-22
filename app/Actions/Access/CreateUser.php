@@ -10,12 +10,12 @@ use Illuminate\Support\Str;
 
 class CreateUser
 {
-    public function __construct(private readonly SendUserInvite $sendInvite) {}
+    public function __construct(private readonly SendUserInvite $sendInvite, private readonly SetDocumentAccess $setDocumentAccess) {}
 
-    /** @param  array{name: string, email: string, phone?: string|null, whatsapp_phone?: string|null, role: string, team_id?: int|null, takes_new_leads?: bool}  $data */
-    public function handle(array $data): User
+    /** @param  array{name: string, email: string, phone?: string|null, whatsapp_phone?: string|null, role: string, team_id?: int|null, takes_new_leads?: bool, booking_documents?: bool}  $data */
+    public function handle(array $data, ?User $actor = null): User
     {
-        $user = DB::transaction(function () use ($data) {
+        $user = DB::transaction(function () use ($data, $actor) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => Str::lower($data['email']),
@@ -27,6 +27,10 @@ class CreateUser
             ]);
 
             $user->assignRole(RoleName::from($data['role'])->value);
+
+            if ($actor && ($data['booking_documents'] ?? false)) {
+                $this->setDocumentAccess->handle($user, true, $actor);
+            }
 
             return $user;
         });

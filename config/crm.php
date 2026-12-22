@@ -13,6 +13,17 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
 
+    // Used for a project that has no payment plan of its own. "days" counts from the booking;
+    // null waits for a stage of construction, and the date is filled in on the booking.
+    'payment_plan' => [
+        ['title' => 'On booking', 'percent' => 10, 'days' => 0],
+        ['title' => 'On agreement', 'percent' => 10, 'days' => 30],
+        ['title' => 'Foundation complete', 'percent' => 20, 'days' => null],
+        ['title' => 'Structure complete', 'percent' => 25, 'days' => null],
+        ['title' => 'Finishing work', 'percent' => 25, 'days' => null],
+        ['title' => 'On handover', 'percent' => 10, 'days' => null],
+    ],
+
     'settings' => [
         'company.name' => [
             'label' => 'Company name',
@@ -77,6 +88,13 @@ return [
             'help' => 'Future prospects are not stale until their revisit date passes.',
             'type' => 'integer',
             'rules' => ['required', 'integer', 'between:1,90'],
+            'default' => 7,
+        ],
+        'units.manager_block_days' => [
+            'label' => 'Managers can block a unit for up to (days)',
+            'help' => 'Between 2 and 60, counted from the day they set it. Executives always block for 48 hours.',
+            'type' => 'integer',
+            'rules' => ['required', 'integer', 'between:2,60'],
             'default' => 7,
         ],
     ],

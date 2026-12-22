@@ -17,6 +17,8 @@ class LeadSource extends Model
 {
     use SoftDeletes;
 
+    public const CHANNEL_PARTNER = 'channel_partner';
+
     protected function casts(): array
     {
         return [

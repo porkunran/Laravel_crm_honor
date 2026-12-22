@@ -59,11 +59,46 @@ Approved with the Milestone 1 plan. Where another document disagrees with this f
 | Later tables are needed earlier | `lead_sources` and basic `projects` move to M2, with a basic booking so Won works. M3 completes them |
 | `audit_logs` vs activitylog; `role_permissions` vs spatie | Use the packages' own tables |
 
+## Milestone 3: projects, visits, bookings, brokers
+
+**Projects and units**
+
+- A project being set up is a draft: only admins see it, and it is not offered for leads. Draft is a flag, not another status.
+- Units have no price of their own. Price = saleable area × the unit type's rate.
+- Executives block a unit for 48 hours and cannot extend it. Managers can block for longer, up to a limit in Settings (7 days unless changed), counted from the day they set it. Closing a lead frees the units blocked for it.
+- A blocked unit can be booked only for the customer it is held for.
+
+**Site visits**
+
+- One visit per lead, tied to its Visit follow-up. One trip can cover the customer's other leads.
+- A visit is finished only by the feedback form. No-show and cancelled visits create a call to plan a new date.
+- Feedback has a fourth next step, "Follow up later". "Who decides" is an editable list.
+- Reminders go out the day before and 2 hours before: email to the customer, in-app and email to the executive, with WhatsApp one tap away. Automatic WhatsApp needs the Cloud API (Milestone 4). A reminder is skipped if the visit was planned inside its window. Opted-out customers get none.
+
+**Bookings**
+
+- A unit is required once the project has units. Before that, the unit number is typed, and links itself when that unit is added.
+- The payment plan must add up to the agreement value. Money received fills the milestones from the top. Paying more than the agreement value is refused.
+- Payment reminders go out 7 days before the due date. A new date brings a new reminder.
+- A registered booking cannot be cancelled.
+- The lead's owner, their manager and the CRM team update a booking. Only managers and admins cancel it or take back a payment.
+- "CRM team" is a switch on the person's form ("booking documents"). They see every booking and can open KYC files.
+- Always required: PAN, Aadhaar, booking form. Also the agreement copy once the agreement is dated, and the loan letter once the loan is sanctioned.
+
+**Brokers**
+
+- Managers and admins keep the broker list. Only admins set rates, and approve and pay commission.
+- When the source is Channel partner, the broker is required on the Add lead form. The broker must be in the register first.
+- Excel and automatic leads may arrive without the broker's name. They are marked "Incomplete: broker", and Log call asks for it. The call can be saved without it, and the next call asks again.
+- Naming the broker on such a lead gives the credit at once, because the source already says a broker brought it. On any other lead we already had, a manager decides.
+- "Add to another project" carries the broker's credit over.
+- Refused and waiting claims are kept. The enquiry itself is always saved.
+
 ## Tools and setup
 
 - Packages added to the approved list: `laravel/fortify`; for tests only, `pest-plugin-laravel`, `pest-plugin-livewire` and `pest-plugin-browser`.
 - Pest 4 and activitylog 4, because their next versions need PHP 8.4. Playwright is pinned to 1.59.1: the Pest browser plugin cannot start newer versions.
 - Local MySQL 8.4 from Homebrew on port 3307. XAMPP's MariaDB is not used.
 - This folder has its own Git repository.
-- `webklex/laravel-imap` and `maatwebsite/excel` are installed in Milestone 4, when they are first used.
-- The menu lists only screens that exist. Leads, Follow-ups, Matches, Reports, search and the bell arrive with their milestones.
+- `webklex/laravel-imap` is installed in Milestone 4. `maatwebsite/excel` 4 came one milestone early, for the unit upload.
+- The menu lists only screens that exist. Matches and Reports arrive with their milestones.

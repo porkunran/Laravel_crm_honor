@@ -4,10 +4,12 @@ namespace App\Actions\Leads;
 
 use App\Actions\Activities\LogActivity;
 use App\Actions\Customers\SaveRequirement;
+use App\Actions\Partners\ClaimLeadForPartner;
 use App\Domain\Leads\NextStep;
 use App\Domain\Support\PhoneNumber;
 use App\Enums\ActivityType;
 use App\Events\EnquiryRepeated;
+use App\Models\ChannelPartner;
 use App\Models\Customer;
 use App\Models\CustomerRequirement;
 use App\Models\Lead;
@@ -23,10 +25,10 @@ use Illuminate\Validation\ValidationException;
  */
 class CreateLead
 {
-    public function __construct(private readonly OpenLead $openLead, private readonly SaveRequirement $saveRequirement, private readonly LogActivity $log) {}
+    public function __construct(private readonly OpenLead $openLead, private readonly SaveRequirement $saveRequirement, private readonly ClaimLeadForPartner $claimForPartner, private readonly LogActivity $log) {}
 
     /**
-     * @param  array{name: string, mobile: string, email?: string|null, source_id: int, project_id?: int|null, message?: string|null, bhk?: int|null, budget_min?: int|null, budget_max?: int|null, locality_ids?: list<int>}  $data
+     * @param  array{name: string, mobile: string, email?: string|null, source_id: int, channel_partner_id?: int|null, project_id?: int|null, message?: string|null, bhk?: int|null, budget_min?: int|null, budget_max?: int|null, locality_ids?: list<int>}  $data
      * @return Lead check wasRecentlyCreated: false means the enquiry was added to a lead that was already open
      */
     public function handle(array $data, ?NextStep $next, ?User $actor): Lead
@@ -49,11 +51,15 @@ class CreateLead
             $open = $customer->leads()->open()->where('project_id', $projectId)->first();
 
             if ($open) {
-                return $this->repeat($open, $data, $actor);
+                $this->repeat($open, $data, $actor);
+                $this->claim($open, $data, $actor);
+
+                return $open;
             }
 
             $requirement = $this->saveRequirement->handle($customer, null, $data, null);
             $created = $this->openLead->handle($customer, $projectId, $data['source_id'], $requirement, $data['message'] ?? null, $next, $actor, $customer->leads()->latest('id')->first());
+            $this->claim($created, $data, $actor, isNewLead: true);
             $created->wasRecentlyCreated = true;
 
             return $created;
@@ -61,14 +67,27 @@ class CreateLead
     }
 
     /** @param  array<string, mixed>  $data */
-    private function repeat(Lead $lead, array $data, ?User $actor): Lead
+    private function repeat(Lead $lead, array $data, ?User $actor): void
     {
         $source = LeadSource::withTrashed()->findOrFail($data['source_id'])->name;
         $wanted = new CustomerRequirement(array_intersect_key($data, array_flip(['bhk', 'budget_min', 'budget_max'])));
 
         $this->log->handle($lead, ActivityType::Enquiry, "Enquired again: {$source}", $actor, implode("\n", array_filter([$wanted->bhkLabel(), $wanted->budgetLabel(), $data['message'] ?? null])));
         event(new EnquiryRepeated($lead, $actor));
+    }
 
-        return $lead;
+    /**
+     * The enquiry is saved whatever comes of the broker's claim. The same broker sending it again changes nothing.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function claim(Lead $lead, array $data, ?User $actor, bool $isNewLead = false): void
+    {
+        $partner = ($data['channel_partner_id'] ?? null) ? ChannelPartner::findOrFail($data['channel_partner_id']) : null;
+
+        if ($partner && $lead->channel_partner_id !== $partner->id && $lead->pendingClaim()->doesntExist()) {
+            $this->claimForPartner->handle($lead, $partner, $actor, $isNewLead);
+            $lead->refresh();
+        }
     }
 }

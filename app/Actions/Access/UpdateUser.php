@@ -11,7 +11,9 @@ use Illuminate\Validation\ValidationException;
 
 class UpdateUser
 {
-    /** @param  array{name: string, email: string, phone?: string|null, whatsapp_phone?: string|null, role: string, team_id?: int|null, takes_new_leads?: bool}  $data */
+    public function __construct(private readonly SetDocumentAccess $setDocumentAccess) {}
+
+    /** @param  array{name: string, email: string, phone?: string|null, whatsapp_phone?: string|null, role: string, team_id?: int|null, takes_new_leads?: bool, booking_documents?: bool}  $data */
     public function handle(User $user, array $data, User $actor): User
     {
         return DB::transaction(function () use ($user, $data, $actor) {
@@ -37,6 +39,10 @@ class UpdateUser
                 activity('users')->performedOn($user)->causedBy($actor)->event('role_changed')
                     ->withProperties(['old' => ['role' => $oldRole?->label()], 'attributes' => ['role' => $newRole->label()]])
                     ->log('Changed role');
+            }
+
+            if (array_key_exists('booking_documents', $data)) {
+                $this->setDocumentAccess->handle($user, $data['booking_documents'], $actor);
             }
 
             return $user;

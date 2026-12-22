@@ -2,3 +2,5 @@
 <livewire:leads.log-call-sheet />
 <livewire:follow-ups.follow-up-sheet />
 <livewire:leads.stage-sheet />
+<livewire:visits.visit-sheet />
+<livewire:visits.feedback-sheet />

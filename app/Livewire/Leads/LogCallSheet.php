@@ -8,8 +8,10 @@ use App\Domain\Support\MasterData;
 use App\Enums\FollowUpType;
 use App\Livewire\Concerns\WithLeadSheet;
 use App\Livewire\Concerns\WithNextStep;
+use App\Models\ChannelPartner;
 use App\Models\Lead;
 use App\Models\MasterDataOption;
+use App\Rules\LeadRules;
 use App\Rules\MasterDataOptionRules;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
@@ -20,7 +22,7 @@ class LogCallSheet extends Component
 {
     use WithLeadSheet, WithNextStep;
 
-    public const LABELS = ['outcome' => 'What happened', 'note' => 'Note', 'reason_id' => 'Reason', 'next_choice' => 'Next follow-up', 'next_date' => 'Date', 'next_time' => 'Time', 'next_title' => 'What for'];
+    public const LABELS = ['outcome' => 'What happened', 'note' => 'Note', 'reason_id' => 'Reason', 'next_choice' => 'Next follow-up', 'next_date' => 'Date', 'next_time' => 'Time', 'next_title' => 'What for', 'broker_id' => 'Broker'];
 
     /** Outcomes that need a time from the person; the rest decide it themselves or close the lead. */
     private const NEEDS_TIME = ['connected', 'callback', 'visit_fixed', 'future_prospect'];
@@ -31,11 +33,13 @@ class LogCallSheet extends Component
 
     public ?int $reason_id = null;
 
+    public ?int $broker_id = null;
+
     #[On('open-log-call')]
     public function show(int $lead): void
     {
         $this->openFor($lead);
-        $this->reset('outcome', 'note', 'reason_id');
+        $this->reset('outcome', 'note', 'reason_id', 'broker_id');
         $this->resetNextStep();
     }
 
@@ -53,7 +57,7 @@ class LogCallSheet extends Component
     {
         $lead = $this->lead();
 
-        $this->submit(function () use ($action, $lead) {
+        $claim = $this->submit(function () use ($action, $lead) {
             $key = $this->outcomeKey();
             $needsTime = in_array($key, self::NEEDS_TIME, true);
 
@@ -61,19 +65,25 @@ class LogCallSheet extends Component
                 'outcome' => ['required', 'integer', MasterDataOptionRules::choice('call_outcome')],
                 'note' => ['nullable', 'string', 'max:2000'],
                 'reason_id' => $key === 'not_interested' ? ['required', 'integer', MasterDataOptionRules::choice('lost_reason')] : ['nullable'],
+                'broker_id' => LeadRules::broker(),
             ] + ($needsTime ? $this->nextStepRules() : []), [
                 'outcome.*' => 'Choose what happened on the call',
                 'note.max' => 'Shorten the note to 2,000 characters',
                 'reason_id.*' => 'Choose a reason',
+                'broker_id.*' => 'Choose an active broker from the list',
             ] + $this->nextStepMessages());
 
             $keep = $needsTime && $this->next_choice === 'keep';
             $next = $needsTime && ! $keep ? $this->nextStep($key === 'visit_fixed' ? FollowUpType::Visit : null) : null;
 
-            $action->handle($lead, MasterDataOption::findOrFail($this->outcome), $this->actor(), $this->note, $next, $keep, $this->reason_id);
+            $broker = $this->broker_id && $this->asksForBroker($lead) ? ChannelPartner::findOrFail($this->broker_id) : null;
+
+            $action->handle($lead, MasterDataOption::findOrFail($this->outcome), $this->actor(), $this->note, $next, $keep, $this->reason_id, $broker);
+
+            return $broker ? $lead->partnerClaims()->with('partner')->latest('id')->first() : null;
         });
 
-        $this->saved('Call logged');
+        $this->saved($claim ? "Call logged. {$claim->result()}" : 'Call logged');
     }
 
     public function render(MasterData $masterData): View
@@ -85,6 +95,7 @@ class LogCallSheet extends Component
             'outcomes' => $lead ? $masterData->labels('call_outcome') : [],
             'reasons' => $lead ? $masterData->labels('lost_reason') : [],
             'key' => $this->outcomeKey(),
+            'brokers' => $lead && $this->asksForBroker($lead) ? ChannelPartner::choices() : null,
             'effect' => $lead ? $this->effect($lead) : null,
             'nextOptions' => $lead ? $this->choices($lead) : [],
         ]);
@@ -113,6 +124,12 @@ class LogCallSheet extends Component
             'callback' => "Stage: {$stage} · marked Callback",
             default => "Stage: {$stage}",
         };
+    }
+
+    /** Asked on every call until somebody names the broker. A lead that is closing no longer needs one. */
+    private function asksForBroker(Lead $lead): bool
+    {
+        return $lead->missingBroker() && ! in_array($this->outcomeKey(), ['wrong_number', 'not_interested'], true);
     }
 
     private function outcomeKey(): ?string

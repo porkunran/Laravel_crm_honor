@@ -2,11 +2,10 @@
 
 namespace App\Actions\FollowUps;
 
-use App\Actions\Leads\ChangeStage;
 use App\Actions\Leads\CloseLead;
+use App\Actions\Visits\TrackVisit;
 use App\Domain\Leads\LeadLock;
 use App\Domain\Leads\NextStep;
-use App\Domain\Support\MasterData;
 use App\Enums\FollowUpStatus;
 use App\Enums\FollowUpType;
 use App\Enums\SystemStage;
@@ -21,9 +20,8 @@ class CompleteFollowUp
     public function __construct(
         private readonly SetNextAction $setNextAction,
         private readonly CloseLead $closeLead,
-        private readonly ChangeStage $changeStage,
         private readonly FinishFollowUp $finish,
-        private readonly MasterData $masterData,
+        private readonly TrackVisit $visits,
     ) {}
 
     /** @param  array{outcome: SystemStage, reason_id?: int|null, note?: string|null}|null  $close */
@@ -41,9 +39,8 @@ class CompleteFollowUp
                 throw ValidationException::withMessages(['next_choice' => 'Someone already finished this follow-up. Refresh the page.']);
             }
 
-            // A visit that took place moves an earlier-stage lead on to "Visit done".
-            if ($followUp->type === FollowUpType::Visit && in_array($lead->stage->system_meaning, [SystemStage::New, SystemStage::Contacted, SystemStage::Qualified, SystemStage::VisitScheduled], true)) {
-                $lead = $this->changeStage->handle($lead, $this->masterData->option('stage.visit_done'), $actor);
+            if ($followUp->type === FollowUpType::Visit && $this->visits->openFor($lead)) {
+                throw ValidationException::withMessages(['next_choice' => 'Save the visit feedback to finish a visit']);
             }
 
             if ($next) {

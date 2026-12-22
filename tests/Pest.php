@@ -1,13 +1,19 @@
 <?php
 
+use App\Actions\Leads\CloseLead;
 use App\Actions\Leads\CreateLead;
 use App\Domain\Leads\NextStep;
 use App\Domain\Support\MasterData;
 use App\Enums\FollowUpType;
+use App\Enums\SystemStage;
+use App\Models\Booking;
 use App\Models\Lead;
 use App\Models\LeadSource;
 use App\Models\MasterDataOption;
+use App\Models\Project;
 use App\Models\Team;
+use App\Models\Unit;
+use App\Models\UnitConfiguration;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,4 +80,24 @@ function enquire(array $data = [], ?User $actor = null, ?NextStep $next = null):
 function timelineOf(Lead $lead): array
 {
     return $lead->activities()->orderBy('id')->pluck('title')->all();
+}
+
+/** A selling project with one 2 BHK type (1,000 sq ft at ₹4,000) and these units. */
+function projectWithUnits(string ...$numbers): Project
+{
+    $type = UnitConfiguration::factory()->create();
+
+    foreach ($numbers as $number) {
+        Unit::factory()->of($type)->create(['number' => $number]);
+    }
+
+    return $type->project;
+}
+
+/** @param  array<string, mixed>  $data */
+function book(Lead $lead, array $data = [], ?User $actor = null): Booking
+{
+    app(CloseLead::class)->handle($lead, SystemStage::Won, $data + ['agreement_value' => 4_000_000, 'booking_amount' => 200_000, 'booked_on' => today()->toDateString()], $actor ?? $lead->owner);
+
+    return Booking::where('lead_id', $lead->id)->sole();
 }

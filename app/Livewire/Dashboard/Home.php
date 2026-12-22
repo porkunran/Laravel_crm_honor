@@ -5,10 +5,14 @@ namespace App\Livewire\Dashboard;
 use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Listeners\RecordAuthentication;
+use App\Models\ChannelPartner;
 use App\Models\Team;
 use App\Models\User;
+use App\Queries\BookingListQuery;
 use App\Queries\FollowUpAgenda;
 use App\Queries\LeadListQuery;
+use App\Queries\PartnerPage;
+use App\Queries\VisitListQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -30,7 +34,7 @@ class Home extends Component
         $this->waiting = (int) session()->pull(RecordAuthentication::ALERTS_WAITING, 0);
     }
 
-    public function render(LeadListQuery $leads, FollowUpAgenda $agenda): View
+    public function render(LeadListQuery $leads, FollowUpAgenda $agenda, VisitListQuery $visits, BookingListQuery $bookings, PartnerPage $partners): View
     {
         /** @var User $user */
         $user = Auth::user();
@@ -44,6 +48,9 @@ class Home extends Component
             'attention' => array_filter([
                 ['New leads not contacted in time', $counts['late'], route('leads.index', ['show' => 'late']), 'danger'],
                 ['Overdue follow-ups', $counts['overdue'], route('follow-ups'), 'warning'],
+                ['Visits waiting for feedback', $visits->needingFeedback($user)->count(), route('visits'), 'warning'],
+                ['Bookings with overdue payments', $bookings->get($user, 'overdue')->count(), route('bookings.index', ['show' => 'overdue']), 'danger'],
+                ['Broker claims to decide', $user->can('viewAny', ChannelPartner::class) ? $partners->claims($user)->count() : 0, route('partners'), 'warning'],
                 ['Leads with no owner', $user->can(PermissionName::ViewTeam->value) ? $counts['unassigned'] : 0, route('leads.index', ['show' => 'unassigned']), 'warning'],
                 ['Stale leads', $counts['stale'], route('leads.index', ['show' => 'stale']), 'neutral'],
             ], fn (array $row) => $row[1] > 0),

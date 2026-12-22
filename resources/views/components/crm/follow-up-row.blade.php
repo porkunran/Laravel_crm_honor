@@ -12,7 +12,7 @@
     @unless ($isDone)
         <span class="flex shrink-0 items-center">
             <x-ui.icon-button icon="calendar" :label="'Move follow-up with '.$followUp->customer->name" x-on:click="$dispatch('open-follow-up-move', { lead: {{ $followUp->lead_id }} })" class="max-sm:hidden" />
-            <x-ui.icon-button icon="check" :label="'Mark done: '.$followUp->customer->name" x-on:click="$dispatch('{{ $followUp->type === \App\Enums\FollowUpType::Call ? 'open-log-call' : 'open-follow-up-done' }}', { lead: {{ $followUp->lead_id }} })" />
+            <x-ui.icon-button icon="check" :label="'Mark done: '.$followUp->customer->name" x-on:click="$dispatch('{{ $followUp->type->doneEvent() }}', { lead: {{ $followUp->lead_id }} })" />
             <x-ui.icon-button icon="phone" :label="'Call '.$followUp->customer->name" href="tel:{{ $followUp->customer->primary_phone }}" x-on:click="$dispatch('open-log-call', { lead: {{ $followUp->lead_id }} })" class="bg-brand-soft text-brand-ink" />
         </span>
     @endunless

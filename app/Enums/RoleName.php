@@ -27,7 +27,7 @@ enum RoleName: string
     {
         return match ($this) {
             self::Admin => PermissionName::cases(),
-            self::Manager => [PermissionName::ViewTeam],
+            self::Manager => [PermissionName::ViewTeam, PermissionName::ManagePartners],
             self::Executive => [],
         };
     }

@@ -6,7 +6,8 @@ The release is built on your computer and uploaded. The server needs no Node, Co
 
 ## Check with the host first
 
-- PHP 8.3 for the subdomain and for cron, with `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `intl`, `mbstring`, `openssl`, `pdo_mysql` and `tokenizer`
+- PHP 8.3 for the subdomain and for cron, with `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `gd`, `iconv`, `intl`, `mbstring`, `openssl`, `pdo_mysql`, `simplexml`, `tokenizer`, `xmlreader`, `xmlwriter` and `zip`
+- PHP limits (cPanel → MultiPHP INI Editor): `upload_max_filesize` at least 12M and `post_max_size` at least 64M, or photos, brochures and KYC files are refused
 - MySQL 8. MariaDB is not supported
 - Cron every minute
 - The subdomain's document root can point to a folder outside `public_html`
@@ -45,7 +46,7 @@ The second `zip` line adds the empty `storage` folders the app needs, without yo
 
 On the server:
 
-1. Back up the database (phpMyAdmin → Export).
+1. Back up the database (phpMyAdmin → Export). From Milestone 3 also back up `/home/ACCOUNT/crm/storage/app`: it holds the KYC files and project photos.
 2. Upload `release.zip` to `/home/ACCOUNT/crm` and extract it over the old files. `.env` and uploaded files are not in the zip, so they are kept.
 3. Run the release command: over SSH, or as a cron job that you delete after it has run once.
 
@@ -62,5 +63,6 @@ On the server:
 
 - Error pages and messages show a reference such as `ERR-7F3K2M`. Search for it in `storage/logs`.
 - No emails or alerts: check the cron line first. The queue is worked by it.
+- Blocked units not released, or no visit and payment reminders: also the cron line. Payment reminders run at 9 am.
 - Blank page or 500 right after upload: `storage` and `bootstrap/cache` must be writable by the account.
 - To go back: upload the previous zip and run `php artisan optimize`. Restore the database backup only if the release changed tables.

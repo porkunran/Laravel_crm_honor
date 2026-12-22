@@ -14,14 +14,22 @@ enum AlertKind: string
     case Overdue = 'overdue';
     case MovedOften = 'moved_often';
     case ManagerReview = 'manager_review';
+    case PartnerClaim = 'partner_claim';
+    case VisitReminder = 'visit_reminder';
+    case BlockEnded = 'block_ended';
     case Booking = 'booking';
+    case BookingCancelled = 'booking_cancelled';
+    case PaymentDue = 'payment_due';
+    case PaymentOverdue = 'payment_overdue';
+    case LoanPending = 'loan_pending';
 
     public function category(): string
     {
         return match ($this) {
-            self::NewLead, self::ReEnquiry, self::Reassigned, self::Unassigned, self::NotContacted => 'leads',
+            self::NewLead, self::ReEnquiry, self::Reassigned, self::Unassigned, self::NotContacted, self::PartnerClaim => 'leads',
             self::DueSoon, self::Overdue, self::MovedOften, self::ManagerReview => 'follow_ups',
-            self::Booking => 'bookings',
+            self::VisitReminder => 'visits',
+            self::BlockEnded, self::Booking, self::BookingCancelled, self::PaymentDue, self::PaymentOverdue, self::LoanPending => 'bookings',
         };
     }
 
@@ -30,9 +38,12 @@ enum AlertKind: string
         return match ($this) {
             self::NewLead, self::ReEnquiry => 'inbox',
             self::Reassigned, self::Unassigned => 'users',
-            self::NotContacted, self::Overdue => 'alert',
-            self::DueSoon, self::MovedOften => 'clock',
-            self::ManagerReview => 'triangle',
+            self::NotContacted, self::Overdue, self::PaymentOverdue => 'alert',
+            self::DueSoon, self::MovedOften, self::PaymentDue, self::LoanPending => 'clock',
+            self::ManagerReview, self::PartnerClaim => 'triangle',
+            self::VisitReminder => 'map-pin',
+            self::BlockEnded => 'lock',
+            self::BookingCancelled => 'x',
             self::Booking => 'check',
         };
     }
@@ -41,8 +52,8 @@ enum AlertKind: string
     {
         return match ($this) {
             self::NewLead, self::ReEnquiry => BadgeColour::Brand,
-            self::NotContacted, self::Overdue => BadgeColour::Danger,
-            self::MovedOften, self::ManagerReview, self::Unassigned => BadgeColour::Warning,
+            self::NotContacted, self::Overdue, self::PaymentOverdue, self::BookingCancelled => BadgeColour::Danger,
+            self::MovedOften, self::ManagerReview, self::Unassigned, self::PartnerClaim, self::VisitReminder, self::PaymentDue, self::LoanPending => BadgeColour::Warning,
             self::Booking => BadgeColour::Success,
             default => BadgeColour::Neutral,
         };

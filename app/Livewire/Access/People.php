@@ -8,6 +8,7 @@ use App\Actions\Access\SendUserInvite;
 use App\Actions\Access\SetUserActive;
 use App\Actions\Access\UpdateUser;
 use App\Domain\Support\PhoneNumber;
+use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Livewire\Concerns\WithFormFeedback;
 use App\Models\Team;
@@ -58,6 +59,8 @@ class People extends Component
 
     public bool $takes_new_leads = true;
 
+    public bool $booking_documents = false;
+
     public function mount(): void
     {
         $this->authorize('viewAny', User::class);
@@ -76,7 +79,7 @@ class People extends Component
     {
         $this->authorize('create', User::class);
 
-        $this->reset('editingId', 'name', 'email', 'phone', 'whatsapp_phone', 'role', 'team_id', 'takes_new_leads');
+        $this->reset('editingId', 'name', 'email', 'phone', 'whatsapp_phone', 'role', 'team_id', 'takes_new_leads', 'booking_documents');
         $this->role = RoleName::Executive->value;
         $this->openForm();
     }
@@ -94,6 +97,7 @@ class People extends Component
         $this->role = $user->roleName()->value ?? '';
         $this->team_id = $user->team_id;
         $this->takes_new_leads = $user->takes_new_leads;
+        $this->booking_documents = $user->hasDirectPermission(PermissionName::ManageBookingDocuments->value);
         $this->openForm();
     }
 
@@ -105,7 +109,7 @@ class People extends Component
         $this->submit(function () use ($user, $create, $update) {
             $data = $this->validate(UserRules::rules($user), UserRules::messages());
 
-            $user ? $update->handle($user, $data, $this->actor()) : $create->handle($data);
+            $user ? $update->handle($user, $data, $this->actor()) : $create->handle($data, $this->actor());
         });
 
         $this->formOpen = false;

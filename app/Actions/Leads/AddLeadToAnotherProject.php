@@ -33,7 +33,14 @@ class AddLeadToAnotherProject
 
             $owner = $lead->owner?->is_active ? $lead->owner : null;
 
-            return $this->openLead->handle($customer, $project->id, $lead->source_id, $requirement, null, null, $actor, $lead, $owner, "Also interested in {$project->name}");
+            $new = $this->openLead->handle($customer, $project->id, $lead->source_id, $requirement, null, null, $actor, $lead, $owner, "Also interested in {$project->name}");
+
+            // The broker brought the customer, so their credit covers this project as well.
+            if ($lead->isOpen() && $lead->channel_partner_id) {
+                $new->update(['channel_partner_id' => $lead->channel_partner_id, 'partner_registered_at' => $lead->partner_registered_at]);
+            }
+
+            return $new;
         });
     }
 }

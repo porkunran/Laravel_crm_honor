@@ -8,6 +8,7 @@ use App\Domain\Support\Settings;
 use App\Http\Middleware\EnsureAccountIsReady;
 use App\Listeners\RecordAuthentication;
 use App\Listeners\SendLeadAlerts;
+use App\Listeners\SendSalesAlerts;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -29,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::subscribe(RecordAuthentication::class);
         Event::subscribe(SendLeadAlerts::class);
+        Event::subscribe(SendSalesAlerts::class);
 
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
 

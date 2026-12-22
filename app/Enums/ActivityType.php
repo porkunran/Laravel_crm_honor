@@ -12,6 +12,7 @@ enum ActivityType: string
     case FollowUp = 'follow_up';
     case Stage = 'stage';
     case Assignment = 'assignment';
+    case Visit = 'visit';
     case Booking = 'booking';
     case Details = 'details';
 
@@ -26,6 +27,7 @@ enum ActivityType: string
             self::FollowUp => 'clock',
             self::Stage => 'chevron-right',
             self::Assignment => 'users',
+            self::Visit => 'map-pin',
             self::Booking => 'check',
             self::Details => 'info',
         };
@@ -39,6 +41,7 @@ enum ActivityType: string
             self::WhatsApp, self::Booking => BadgeColour::Success,
             self::Email, self::Enquiry => BadgeColour::Violet,
             self::FollowUp => BadgeColour::Brand,
+            self::Visit => BadgeColour::Warning,
             default => BadgeColour::Neutral,
         };
     }

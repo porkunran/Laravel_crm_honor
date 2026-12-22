@@ -45,4 +45,14 @@ enum FollowUpType: string
         return collect(self::cases())->reject(fn (self $type) => $type === self::ManagerReview)
             ->mapWithKeys(fn (self $type) => [$type->value => $type->label()])->all();
     }
+
+    /** The sheet that finishes a follow-up of this kind: a call is logged, a visit gets its feedback. */
+    public function doneEvent(): string
+    {
+        return match ($this) {
+            self::Call => 'open-log-call',
+            self::Visit => 'open-visit',
+            default => 'open-follow-up-done',
+        };
+    }
 }

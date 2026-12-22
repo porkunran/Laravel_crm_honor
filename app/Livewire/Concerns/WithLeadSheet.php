@@ -32,7 +32,7 @@ trait WithLeadSheet
     /** The lead being acted on, with access checked again on every request. */
     protected function lead(): Lead
     {
-        $lead = Lead::with(['customer', 'project', 'requirement.localities', 'stage', 'callStatus', 'owner', 'nextFollowUp'])->findOrFail($this->leadId);
+        $lead = Lead::with(['customer', 'project', 'requirement.localities', 'stage', 'callStatus', 'owner', 'nextFollowUp', 'source', 'partnerClaims'])->findOrFail($this->leadId);
         $this->authorize('update', $lead);
 
         return $lead;

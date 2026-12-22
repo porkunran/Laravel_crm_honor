@@ -19,18 +19,20 @@
                 </x-ui.banner>
             @endif
 
-            <x-ui.input label="Name" name="name" required autocomplete="off" wire:model.blur="name" />
+            <x-ui.input label="Name" name="name" required autocomplete="off" wire:model.live.blur="name" />
 
             <div class="grid grid-cols-2 gap-3">
                 <x-ui.select label="Source" name="source_id" required placeholder="Choose" :options="$sources" wire:model.live="source_id" />
                 <x-ui.select label="Project" name="project_id" required placeholder="Choose" :options="$projects" wire:model.live="project_id" />
             </div>
 
+            @if ($brokers !== null)<x-ui.combobox label="Broker" name="channel_partner_id" required :options="$brokers" :value="$channel_partner_id" wire:model="channel_partner_id" placeholder="Search brokers…" hint="The broker has credit for this customer until the lead closes. Not listed? Ask your manager to add them on the Brokers page first." />@endif
+
             <x-ui.chips label="Bedrooms" name="bhk" optional :options="[1 => '1 BHK', 2 => '2 BHK', 3 => '3 BHK', 4 => '4+']" :columns="4" wire:model="bhk" />
             <x-crm.budget-fields :hint="$budgetText" />
             <x-crm.locality-picker :names="$localityNames" :chosen="$locality_ids" />
             <x-crm.next-step label="First follow-up" :options="$nextOptions" :choice="$next_choice" :date="$next_date" />
-            <x-ui.input label="Email" name="email" type="email" optional autocomplete="off" wire:model.blur="email" />
+            <x-ui.input label="Email" name="email" type="email" optional autocomplete="off" wire:model.live.blur="email" />
             <x-ui.textarea label="Note" name="message" optional rows="2" wire:model="message" placeholder="What did they ask for?" />
 
             <p class="text-xs text-muted">{{ $assignment->user ? "Goes to {$assignment->user->name} ({$assignment->rule->label()})" : 'Nobody is available to take new leads. A manager will be told to choose an owner.' }}</p>

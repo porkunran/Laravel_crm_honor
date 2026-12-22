@@ -34,7 +34,7 @@ final class LeadListQuery
         $this->applyChip($query, $chip);
 
         return $query
-            ->with(['customer', 'project', 'requirement.localities', 'stage', 'callStatus', 'source', 'owner', 'nextFollowUp', 'lostReason', 'disqualifyReason'])
+            ->with(['customer', 'project', 'requirement.localities', 'stage', 'callStatus', 'source', 'partnerClaims', 'owner', 'nextFollowUp', 'lostReason', 'disqualifyReason'])
             ->when($chip === 'closed',
                 fn (Builder $query) => $query->orderByDesc('leads.closed_at'),
                 // Earliest next action first, so the most urgent work is on top.

@@ -28,7 +28,7 @@
         <form wire:submit="save" data-guard novalidate class="flex min-h-0 flex-1 flex-col">
             <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-5 max-sm:min-h-96">
                 <x-ui.error-summary :show="$showErrorSummary" :labels="\App\Livewire\Access\Teams::LABELS" />
-                <x-ui.input label="Team name" name="name" wire:model.blur="name" required autocomplete="off" placeholder="e.g. OMR sales" />
+                <x-ui.input label="Team name" name="name" wire:model.live.blur="name" required autocomplete="off" placeholder="e.g. OMR sales" />
                 <x-ui.combobox wire:key="manager-{{ $editingId ?? 'new' }}-{{ (int) $formOpen }}" label="Manager" name="manager_id" :options="$managers" :value="$manager_id" wire:model="manager_id" optional placeholder="Search managers…" hint="Only active managers and admins are listed" />
             </div>
             <div class="flex gap-2.5 border-t border-line p-4">

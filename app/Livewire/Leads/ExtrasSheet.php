@@ -5,8 +5,9 @@ namespace App\Livewire\Leads;
 use App\Actions\Activities\AddNote;
 use App\Actions\Leads\AddLeadToAnotherProject;
 use App\Actions\Leads\AssignLead;
-use App\Enums\ProjectStatus;
+use App\Actions\Partners\ClaimLeadForPartner;
 use App\Livewire\Concerns\WithLeadSheet;
+use App\Models\ChannelPartner;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -20,9 +21,9 @@ class ExtrasSheet extends Component
 {
     use WithLeadSheet;
 
-    public const LABELS = ['note' => 'Note', 'project_id' => 'Project', 'owner_id' => 'Owner'];
+    public const LABELS = ['note' => 'Note', 'project_id' => 'Project', 'owner_id' => 'Owner', 'partner_id' => 'Broker'];
 
-    public const TITLES = ['note' => 'Add a note', 'project' => 'Add to another project', 'owner' => 'Change owner'];
+    public const TITLES = ['note' => 'Add a note', 'project' => 'Add to another project', 'owner' => 'Change owner', 'broker' => 'Add a broker'];
 
     #[Locked]
     public string $mode = 'note';
@@ -32,6 +33,8 @@ class ExtrasSheet extends Component
     public ?int $project_id = null;
 
     public ?int $owner_id = null;
+
+    public ?int $partner_id = null;
 
     #[On('open-extras')]
     public function show(int $lead, string $mode): void
@@ -43,11 +46,11 @@ class ExtrasSheet extends Component
             $this->authorize('assign', $record);
         }
 
-        $this->reset('note', 'project_id', 'owner_id');
+        $this->reset('note', 'project_id', 'owner_id', 'partner_id');
         $this->mode = $mode;
     }
 
-    public function save(AddNote $addNote, AddLeadToAnotherProject $addToProject, AssignLead $assign): void
+    public function save(AddNote $addNote, AddLeadToAnotherProject $addToProject, AssignLead $assign, ClaimLeadForPartner $claimLead): void
     {
         $lead = $this->lead();
 
@@ -77,6 +80,18 @@ class ExtrasSheet extends Component
             return;
         }
 
+        if ($this->mode === 'broker') {
+            $claim = $this->submit(function () use ($lead, $claimLead) {
+                $this->validate(['partner_id' => ['required', 'integer']], ['partner_id.*' => 'Choose a broker']);
+
+                return $claimLead->handle($lead, ChannelPartner::findOrFail($this->partner_id), $this->actor());
+            });
+
+            $this->saved($claim->result());
+
+            return;
+        }
+
         $this->submit(function () use ($lead, $addNote) {
             $this->validate(['note' => ['required', 'string', 'max:2000']], ['note.required' => 'Write a note', 'note.max' => 'Shorten the note to 2,000 characters']);
             $addNote->handle($lead, $this->note, $this->actor());
@@ -90,6 +105,7 @@ class ExtrasSheet extends Component
         return view('livewire.leads.extras-sheet', [
             'lead' => $this->open ? $this->lead() : null,
             'projects' => $this->open && $this->mode === 'project' ? $this->projects() : [],
+            'brokers' => $this->open && $this->mode === 'broker' ? ChannelPartner::choices() : [],
             'people' => $this->open && $this->mode === 'owner' ? $this->people() : [],
         ]);
     }
@@ -97,7 +113,7 @@ class ExtrasSheet extends Component
     /** @return array<int, string> */
     private function projects(): array
     {
-        return Project::query()->whereIn('status', [ProjectStatus::PreLaunch, ProjectStatus::Selling])->orderBy('name')->pluck('name', 'id')->all();
+        return Project::query()->takingEnquiries()->orderBy('name')->pluck('name', 'id')->all();
     }
 
     /** @return array<int, string> */

@@ -19,7 +19,7 @@ test('screens fit and run cleanly', function (string $path, int $width, string $
 
     $page = visit($path)->resize($width, 900);
 
-    $page->assertNoSmoke()
+    $page->assertNoSmoke()->assertDontSee('Something went wrong')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->assertScript('document.documentElement.classList.contains("dark")', $theme === 'dark')
         ->screenshot(filename: trim(str_replace('/', '-', $path), '-').'home'."-{$width}-{$theme}");
@@ -47,7 +47,7 @@ test('lead screens fit and run cleanly', function (string $path, int $width, str
     $manager->notify(new LeadAlert(AlertKind::MovedOften, 'Follow-up moved 3 times', 'Venkatasubramanian Krishnamoorthy', "/leads/{$lead->id}"));
     $this->actingAs($manager);
 
-    visit(str_replace(['LEAD', 'CUSTOMER'], [$lead->id, $customer->id], $path))->resize($width, 900)->assertNoSmoke()
+    visit(str_replace(['LEAD', 'CUSTOMER'], [$lead->id, $customer->id], $path))->resize($width, 900)->assertNoSmoke()->assertDontSee('Something went wrong')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->assertScript('document.documentElement.classList.contains("dark")', $theme === 'dark')
         ->screenshot(filename: 'm2-'.trim(preg_replace('/[^a-z]+/i', '-', $path), '-')."-{$width}-{$theme}");

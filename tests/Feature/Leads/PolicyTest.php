@@ -60,7 +60,9 @@ test('history and records of a lead can never be changed or deleted', function (
     $assignment = LeadAssignment::create(['lead_id' => $this->lead->id, 'rule' => 'by_hand']);
     $booking = Booking::create(['lead_id' => $this->lead->id, 'customer_id' => $this->lead->customer_id, 'project_id' => $this->lead->project_id, 'booked_by' => $this->owner->id, 'unit_label' => 'A1', 'agreement_value' => 1, 'booking_amount' => 1, 'booked_on' => today()]);
 
-    foreach ([$note, $change, $assignment, $booking] as $record) {
+    expect($this->owner->can('update', $booking))->toBeTrue()->and($this->colleague->can('view', $booking))->toBeFalse()->and($this->admin->can('delete', $booking))->toBeFalse();
+
+    foreach ([$note, $change, $assignment] as $record) {
         expect($this->owner->can('view', $record))->toBeTrue()->and($this->colleague->can('view', $record))->toBeFalse()
             ->and($this->admin->can('update', $record))->toBeFalse()->and($this->admin->can('delete', $record))->toBeFalse();
     }

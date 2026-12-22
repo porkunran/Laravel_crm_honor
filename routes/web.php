@@ -1,9 +1,15 @@
 <?php
 
 use App\Enums\PermissionName;
+use App\Http\Controllers\BookingDocumentController;
+use App\Http\Controllers\ProjectMediaController;
+use App\Http\Controllers\UnitTemplateController;
+use App\Http\Controllers\VisitExportController;
 use App\Livewire\Access\People;
 use App\Livewire\Access\Security;
 use App\Livewire\Access\Teams;
+use App\Livewire\Bookings\Index as BookingIndex;
+use App\Livewire\Bookings\Show as BookingShow;
 use App\Livewire\Customers\Index as CustomerIndex;
 use App\Livewire\Customers\Show as CustomerShow;
 use App\Livewire\Dashboard\Home;
@@ -12,12 +18,16 @@ use App\Livewire\Leads\Create as LeadCreate;
 use App\Livewire\Leads\Index as LeadIndex;
 use App\Livewire\Leads\Show as LeadShow;
 use App\Livewire\Notifications\Index as NotificationIndex;
+use App\Livewire\Partners\Index as PartnerIndex;
 use App\Livewire\Pipeline\Board;
 use App\Livewire\Projects\Index as ProjectIndex;
+use App\Livewire\Projects\Setup as ProjectSetup;
+use App\Livewire\Projects\Show as ProjectShow;
 use App\Livewire\Settings\AuditLog;
 use App\Livewire\Settings\General;
 use App\Livewire\Settings\Lists;
 use App\Livewire\Settings\Locations;
+use App\Livewire\Visits\Index as VisitIndex;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'ready'])->group(function () {
@@ -31,7 +41,20 @@ Route::middleware(['auth', 'ready'])->group(function () {
     Route::get('/customers/{customer}', CustomerShow::class)->whereNumber('customer')->name('customers.show');
     Route::get('/pipeline', Board::class)->name('pipeline');
     Route::get('/follow-ups', FollowUpIndex::class)->name('follow-ups');
+    Route::get('/visits', VisitIndex::class)->name('visits');
+    Route::get('/visits/export', VisitExportController::class)->name('visits.export');
     Route::get('/projects', ProjectIndex::class)->name('projects');
+    Route::get('/projects/new', ProjectSetup::class)->name('projects.create');
+    Route::get('/projects/{project}', ProjectShow::class)->whereNumber('project')->name('projects.show');
+    Route::get('/projects/{project}/setup', ProjectSetup::class)->whereNumber('project')->name('projects.setup');
+    Route::get('/projects/{project}/media/{media}', ProjectMediaController::class)->scopeBindings()->name('projects.media');
+    Route::get('/projects/{project}/units/template', UnitTemplateController::class)->name('projects.units.template');
+    Route::get('/bookings/{booking}/documents/{document}', BookingDocumentController::class)->scopeBindings()->name('bookings.document');
+    Route::get('/bookings', BookingIndex::class)->name('bookings.index');
+    Route::get('/bookings/{booking}', BookingShow::class)->whereNumber('booking')->name('bookings.show');
+
+    Route::get('/brokers', PartnerIndex::class)->name('partners');
+
     Route::get('/notifications', NotificationIndex::class)->name('notifications');
 
     Route::get('/people', People::class)->name('people');

@@ -13,6 +13,9 @@
                 @elseif (in_array($key, ['connected', 'callback'], true))
                     <x-crm.next-step label="3. Next follow-up" :options="$nextOptions" :choice="$next_choice" :date="$next_date" kind />
                 @endif
+                @if ($brokers !== null)
+                    <x-ui.combobox label="Which broker brought them?" name="broker_id" optional :options="$brokers" :value="$broker_id" wire:model="broker_id" placeholder="Search brokers…" hint="This lead came from a broker, but the name is missing. If you don't know yet, we ask again on the next call." />
+                @endif
             </x-crm.sheet-form>
         @endif
     </x-ui.slide-over>

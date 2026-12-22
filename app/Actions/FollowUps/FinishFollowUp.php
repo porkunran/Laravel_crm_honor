@@ -3,6 +3,7 @@
 namespace App\Actions\FollowUps;
 
 use App\Actions\Activities\LogActivity;
+use App\Actions\Visits\TrackVisit;
 use App\Enums\ActivityType;
 use App\Enums\FollowUpStatus;
 use App\Models\FollowUp;
@@ -17,12 +18,13 @@ class FinishFollowUp
 {
     private const WORDS = ['done' => 'Follow-up done', 'moved' => 'Follow-up moved', 'cancelled' => 'Follow-up cancelled'];
 
-    public function __construct(private readonly LogActivity $log) {}
+    public function __construct(private readonly LogActivity $log, private readonly TrackVisit $visits) {}
 
     public function handle(FollowUp $followUp, FollowUpStatus $status, User $actor, ?string $outcome = null): void
     {
         DB::transaction(function () use ($followUp, $status, $actor, $outcome) {
             $followUp->update(['status' => $status, 'closed_at' => now(), 'closed_by' => $actor->id, 'outcome' => $outcome]);
+            $this->visits->ended($followUp, $status);
 
             $this->log->handle($followUp->lead, ActivityType::FollowUp, self::WORDS[$status->value].": {$followUp->title}", $actor, $outcome,
                 meta: ['due_at' => $followUp->due_at->toIso8601String()]);

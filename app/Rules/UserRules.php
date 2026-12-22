@@ -19,6 +19,7 @@ final class UserRules
             'role' => ['required', Rule::enum(RoleName::class)],
             'team_id' => ['nullable', 'integer', Rule::exists('teams', 'id')->whereNull('deleted_at')],
             'takes_new_leads' => ['boolean'],
+            'booking_documents' => ['boolean'],
         ];
     }
 

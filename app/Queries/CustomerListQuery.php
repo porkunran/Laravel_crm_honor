@@ -17,7 +17,7 @@ final class CustomerListQuery
     public function get(User $viewer, string $chip = 'all', string $search = '', string $owner = ''): Builder
     {
         return $this->filtered($viewer, $chip, $search, $owner)
-            ->with(['owner', 'leads' => fn ($query) => $query->with(['stage', 'callStatus', 'project'])->latest('id')])
+            ->with(['owner', 'leads' => fn ($query) => $query->with(['stage', 'callStatus', 'project', 'source', 'partnerClaims'])->latest('id')])
             ->orderBy('name')->orderBy('id');
     }
 

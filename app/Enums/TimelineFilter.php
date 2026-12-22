@@ -8,6 +8,7 @@ enum TimelineFilter: string
     case Calls = 'calls';
     case Messages = 'messages';
     case FollowUps = 'follow_ups';
+    case Visits = 'visits';
     case Stages = 'stages';
     case Notes = 'notes';
 
@@ -18,6 +19,7 @@ enum TimelineFilter: string
             self::Calls => 'Calls',
             self::Messages => 'Messages',
             self::FollowUps => 'Follow-ups',
+            self::Visits => 'Visits',
             self::Stages => 'Stage changes',
             self::Notes => 'Notes',
         };
@@ -31,6 +33,7 @@ enum TimelineFilter: string
             self::Calls => [ActivityType::Call],
             self::Messages => [ActivityType::WhatsApp, ActivityType::Email],
             self::FollowUps => [ActivityType::FollowUp],
+            self::Visits => [ActivityType::Visit],
             self::Stages => [ActivityType::Stage, ActivityType::Booking],
             self::Notes => [ActivityType::Note],
         };

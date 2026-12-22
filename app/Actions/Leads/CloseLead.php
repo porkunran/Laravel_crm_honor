@@ -3,15 +3,15 @@
 namespace App\Actions\Leads;
 
 use App\Actions\Activities\LogActivity;
+use App\Actions\Bookings\CreateBooking;
 use App\Actions\FollowUps\FinishFollowUp;
+use App\Actions\Inventory\ReleaseUnit;
 use App\Domain\Leads\LeadLock;
 use App\Domain\Support\MasterData;
-use App\Domain\Support\Money;
 use App\Enums\ActivityType;
 use App\Enums\FollowUpStatus;
 use App\Enums\SystemStage;
 use App\Events\LeadClosed;
-use App\Models\Booking;
 use App\Models\Lead;
 use App\Models\MasterDataOption;
 use App\Models\User;
@@ -27,12 +27,14 @@ class CloseLead
     public function __construct(
         private readonly MoveToStage $move,
         private readonly FinishFollowUp $finishFollowUp,
+        private readonly CreateBooking $createBooking,
+        private readonly ReleaseUnit $releaseUnit,
         private readonly LogActivity $log,
         private readonly MasterData $masterData,
     ) {}
 
     /**
-     * @param  array{reason_id?: int|null, note?: string|null, project_id?: int|null, unit_label?: string, agreement_value?: int, booking_amount?: int, booked_on?: string, close_others?: bool}  $data
+     * @param  array{reason_id?: int|null, note?: string|null, project_id?: int|null, unit_id?: int|null, unit_label?: string|null, agreement_value?: int, booking_amount?: int, booked_on?: string, co_applicant?: string|null, payment_mode_id?: int|null, payment_reference?: string|null, close_others?: bool}  $data
      */
     public function handle(Lead $lead, SystemStage $outcome, array $data, User $actor): Lead
     {
@@ -56,11 +58,16 @@ class CloseLead
             $this->move->handle($lead, $this->masterData->option($stage), $actor, $note, $attributes + $extra, $title);
 
             if ($outcome === SystemStage::Won) {
-                $this->recordBooking($lead, $data, $actor);
+                $this->createBooking->handle($lead, $data, $actor);
 
                 if ($data['close_others'] ?? false) {
                     $this->closeOthers($lead, $actor);
                 }
+            }
+
+            // Units still held for this lead are of no use to it now.
+            foreach ($lead->blockedUnits()->get() as $unit) {
+                $this->releaseUnit->handle($unit, $actor, 'The lead was closed');
             }
 
             event(new LeadClosed($lead, $outcome, $actor));
@@ -85,26 +92,6 @@ class CloseLead
     private function bookedProject(Lead $lead, array $data): int
     {
         return $lead->project_id ?? $data['project_id'] ?? throw ValidationException::withMessages(['project_id' => 'Choose the project that was booked']);
-    }
-
-    /** @param  array<string, mixed>  $data */
-    private function recordBooking(Lead $lead, array $data, User $actor): void
-    {
-        $booking = Booking::create([
-            'lead_id' => $lead->id,
-            'customer_id' => $lead->customer_id,
-            'project_id' => $lead->project_id,
-            'booked_by' => $lead->owner_id ?? $actor->id,
-            'unit_label' => $data['unit_label'] ?? '',
-            'agreement_value' => $data['agreement_value'] ?? 0,
-            'booking_amount' => $data['booking_amount'] ?? 0,
-            'booked_on' => $data['booked_on'] ?? now(),
-        ]);
-
-        $project = $booking->project->name;
-
-        $this->log->handle($lead, ActivityType::Booking, "Booked: {$project}, {$booking->unit_label}", $actor,
-            'Agreement value '.Money::full($booking->agreement_value).' · booking amount '.Money::full($booking->booking_amount).' · '.$booking->booked_on->format('d/m/Y'));
     }
 
     /** Only leads this person works; a colleague decides about their own. */

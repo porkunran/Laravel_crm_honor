@@ -33,9 +33,12 @@ test('on a phone a lead is added, worked from New to Won, and every step is on i
     $page->click('button:text-is("Log")')->click(chip('Visit fixed'))->fill('#f-next-date', now()->addDays(3)->format('d/m/Y'))->press('Save')
         ->assertSee('Stage: Contacted → Visit scheduled');
 
-    $page->press('Done')->click(chip('Tomorrow'))->press('Save')->assertSee('Stage: Visit scheduled → Visit done');
-
-    $page->click('[aria-label="More actions"]')->press('Change stage')->click(chip('Negotiation'))->press('Save')->assertSee('Stage: Visit done → Negotiation');
+    // The visit is today now, and finishing it asks for feedback.
+    $lead->nextVisit->update(['scheduled_at' => now()->subHour()]);
+    $lead->nextFollowUp->update(['due_at' => now()->subHour()]);
+    $page->press('Done')->assertSee('Say what happened')->screenshot(filename: 'visit-sheet-375')->click('button:has-text("Visit is over")')
+        ->click(chip('Hot'))->click(chip('Yes'))->click(chip('Negotiation'))->fill('#f-next-date', now()->addDays(2)->format('d/m/Y'))->screenshot(filename: 'visit-feedback-375')->press('Save and finish')
+        ->assertSee('Stage: Visit done → Negotiation')->assertSee('Visit done: Skyline OMR');
 
     $page->click('[aria-label="More actions"]')->press('Change stage')->click(chip('Won'))->assertVisible('#f-unit-label')
         ->fill('#f-unit-label', 'B504')->fill('#f-agreement-value', '46.2 L')->fill('#f-booking-amount', '2 L')

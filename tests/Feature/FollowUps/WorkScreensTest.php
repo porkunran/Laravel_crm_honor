@@ -7,10 +7,7 @@ use App\Livewire\FollowUps\FollowUpSheet;
 use App\Livewire\FollowUps\Index;
 use App\Livewire\Notifications\Bell;
 use App\Livewire\Notifications\Index as Notifications;
-use App\Livewire\Projects\Index as Projects;
 use App\Models\Lead;
-use App\Models\Locality;
-use App\Models\Project;
 use App\Notifications\LeadAlert;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
@@ -106,20 +103,4 @@ test('nobody can open another person\'s alert', function () {
 test('alerts also go by email, except the short reminder', function () {
     expect(($this->alert)('A')->via($this->priya))->toBe(['database', 'mail'])->and(($this->alert)('A', AlertKind::DueSoon)->via($this->priya))->toBe(['database'])
         ->and((string) ($this->alert)('New lead: Prem')->toMail($this->priya)->render())->toContain('New lead: Prem')->toContain(url("/leads/{$this->lead->id}"));
-});
-
-test('admins add and edit projects; others only read them', function () {
-    $data = ['name' => 'Skyline OMR', 'locality_id' => Locality::firstWhere('name', 'Perungudi')->id, 'team_ids' => [(string) $this->priya->id]];
-    $page = Livewire::actingAs(admin())->test(Projects::class)->call('create')->call('save')->assertHasErrors(['name', 'locality_id']);
-    $page->set($data)->call('save')->assertHasNoErrors()->assertSee('Skyline OMR')->assertSee("New leads go to {$this->priya->name}");
-
-    $project = Project::firstWhere('name', 'Skyline OMR');
-    $page->call('edit', $project->id)->set('status', 'sold_out')->call('save')->assertHasErrors('status')->set('status', 'pre_launch')->call('save')->assertHasNoErrors();
-    expect($project->fresh()->status->value)->toBe('pre_launch')->and($project->team->modelKeys())->toBe([$this->priya->id]);
-
-    foreach ([$this->priya, $this->manager] as $person) {
-        Livewire::actingAs($person)->test(Projects::class)->assertSee('Skyline OMR')->assertDontSee('Add project')->call('create')->assertForbidden();
-        Livewire::actingAs($person)->test(Projects::class)->call('edit', $project->id)->assertForbidden();
-        Livewire::actingAs($person)->test(Projects::class)->call('save')->assertForbidden();
-    }
 });

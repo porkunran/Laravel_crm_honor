@@ -45,12 +45,10 @@ test('done can close the lead instead', function () {
     expect($this->lead->fresh()->isOpen())->toBeFalse()->and($this->followUp->fresh()->status)->toBe(FollowUpStatus::Done);
 });
 
-test('a finished visit moves the lead to visit done', function () {
+test('a visit is finished through its feedback, not by ticking it off', function () {
     $this->followUp = app(SetNextAction::class)->handle($this->lead, new NextStep(FollowUpType::Visit, CarbonImmutable::now()->addHour()), $this->priya);
     ($this->complete)(next: callAt('2026-12-23 10:00'));
-
-    expect($this->lead->fresh()->stage->system_meaning)->toBe(SystemStage::VisitDone);
-});
+})->throws(ValidationException::class, 'visit feedback');
 
 test('the database refuses a second open follow-up on a lead', function () {
     FollowUp::create(['lead_id' => $this->lead->id, 'customer_id' => $this->lead->customer_id, 'type' => FollowUpType::Call, 'title' => 'Second', 'due_at' => now()]);

@@ -26,6 +26,16 @@ enum ProjectStatus: string
         return $this === self::PreLaunch || $this === self::Selling;
     }
 
+    /** Only Pre-launch, Selling and Sold out follow the units; Handover and Closed are an admin's decision. */
+    public function afterUnitsChange(bool $hasUnits, bool $hasFree): self
+    {
+        return match (true) {
+            $this->takesEnquiries() && $hasUnits && ! $hasFree => self::SoldOut,
+            $this === self::SoldOut && $hasFree => self::Selling,
+            default => $this,
+        };
+    }
+
     /**
      * "Sold out" is set by the CRM once units exist, so people never pick it.
      *

@@ -1,4 +1,4 @@
-<div x-data x-on:open-link.window="window.open($event.detail.url, '_blank', 'noopener') || (window.location.href = $event.detail.url)">
+<div>
     <x-ui.slide-over :title="$channel === 'email' ? 'Send an email' : 'Send a WhatsApp message'" id="message" wire:model="open">
         @if ($lead)
             <x-crm.sheet-form :labels="\App\Livewire\Leads\MessageSheet::LABELS" :show="$showErrorSummary" :save="$channel === 'email' ? 'Send email' : 'Open WhatsApp'" busy="Sending…">

@@ -61,6 +61,10 @@ class MasterDataSeeder extends Seeder
             'loan' => ['Loan'], 'vastu' => ['Vastu'], 'other' => ['Other'],
         ]);
 
+        $this->seedGroup('decision_maker', 'Who decides', [
+            'customer' => ['Customer'], 'husband' => ['Husband'], 'wife' => ['Wife'], 'parents' => ['Parents'], 'family' => ['Whole family'],
+        ]);
+
         $this->seedGroup('purpose', 'Purpose', ['self_use' => ['Self-use'], 'investment' => ['Investment']]);
 
         $this->seedGroup('timeline', 'Purchase timeline', [

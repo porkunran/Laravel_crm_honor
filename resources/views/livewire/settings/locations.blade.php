@@ -37,9 +37,9 @@
         <form wire:submit="save" data-guard novalidate class="flex min-h-0 flex-1 flex-col">
             <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
                 <x-ui.error-summary :show="$showErrorSummary" :labels="\App\Livewire\Settings\Locations::LABELS" />
-                <x-ui.input label="Name" name="name" wire:model.blur="name" required autocomplete="off" />
+                <x-ui.input label="Name" name="name" wire:model.live.blur="name" required autocomplete="off" />
                 @if ($isLocality)<x-ui.select label="Corridor" name="parent_id" placeholder="Choose…" :options="$corridorOptions" wire:model.live="parent_id" required />@endif
-                <x-ui.textarea label="Other spellings" name="aliases" rows="2" wire:model.blur="aliases" optional hint="Separate with commas, e.g. Thuraipakkam, Oggiyam Thoraipakkam" />
+                <x-ui.textarea label="Other spellings" name="aliases" rows="2" wire:model.live.blur="aliases" optional hint="Separate with commas, e.g. Thuraipakkam, Oggiyam Thoraipakkam" />
                 @if ($editing)
                     <x-ui.button size="sm" variant="secondary" class="self-start" wire:click="setActive({{ $editing->id }}, {{ $editing->is_active ? 'false' : 'true' }})">{{ $editing->is_active ? 'Hide from new entries' : 'Show in new entries again' }}</x-ui.button>
                 @endif

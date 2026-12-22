@@ -49,13 +49,15 @@
             <form wire:submit="save" data-guard novalidate class="flex min-h-0 flex-1 flex-col">
                 <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
                     <x-ui.error-summary :show="$showErrorSummary" :labels="\App\Livewire\Access\People::LABELS" />
-                    <x-ui.input label="Name" name="name" wire:model.blur="name" required autocomplete="off" />
-                    <x-ui.input label="Email" name="email" type="email" wire:model.blur="email" required autocomplete="off" hint="Used to sign in and for alerts" />
-                    <x-ui.input label="Mobile" name="phone" inputmode="tel" wire:model.blur="phone" optional autocomplete="off" placeholder="98400 12345" />
-                    <x-ui.input label="WhatsApp" name="whatsapp_phone" inputmode="tel" wire:model.blur="whatsapp_phone" optional autocomplete="off" hint="Leave empty if it is the same as the mobile" />
+                    <x-ui.input label="Name" name="name" wire:model.live.blur="name" required autocomplete="off" />
+                    <x-ui.input label="Email" name="email" type="email" wire:model.live.blur="email" required autocomplete="off" hint="Used to sign in and for alerts" />
+                    <x-ui.input label="Mobile" name="phone" inputmode="tel" wire:model.live.blur="phone" optional autocomplete="off" placeholder="98400 12345" />
+                    <x-ui.input label="WhatsApp" name="whatsapp_phone" inputmode="tel" wire:model.live.blur="whatsapp_phone" optional autocomplete="off" hint="Leave empty if it is the same as the mobile" />
                     <x-ui.select label="Role" name="role" :options="$roles" wire:model.live="role" required />
                     <x-ui.select label="Team" name="team_id" placeholder="No team" :options="$teams" wire:model="team_id" optional />
                     <x-ui.toggle label="Gets new leads automatically" name="takes_new_leads" wire:model="takes_new_leads" hint="Switch off during leave" />
+                    @if ($role === \App\Enums\RoleName::Admin->value)<p class="text-xs text-muted">Admins can always open booking documents.</p>
+                    @else<x-ui.toggle label="CRM team: opens booking documents" name="booking_documents" wire:model="booking_documents" hint="Sees every booking, updates payments and downloads KYC files" />@endif
 
                     @if ($editing)
                         <div class="flex flex-col items-start gap-2 border-t border-line pt-4">

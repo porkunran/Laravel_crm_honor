@@ -47,7 +47,7 @@ class Show extends Component
     {
         $customer = Customer::with([
             'owner',
-            'leads' => fn ($query) => $query->with(['customer', 'project', 'requirement.localities', 'stage', 'callStatus', 'source', 'owner', 'nextFollowUp', 'lostReason', 'disqualifyReason'])->latest('id'),
+            'leads' => fn ($query) => $query->with(['customer', 'project', 'requirement.localities', 'stage', 'callStatus', 'source', 'partnerClaims', 'owner', 'nextFollowUp', 'lostReason', 'disqualifyReason'])->latest('id'),
         ])->findOrFail($this->customerId);
         $this->authorize('view', $customer);
 

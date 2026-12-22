@@ -48,7 +48,7 @@
         <form wire:submit="save" data-guard novalidate class="flex min-h-0 flex-1 flex-col">
             <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
                 <x-ui.error-summary :show="$showErrorSummary" :labels="\App\Livewire\Settings\Lists::LABELS" />
-                <x-ui.input label="Name" name="label" wire:model.blur="label" required autocomplete="off" />
+                <x-ui.input label="Name" name="label" wire:model.live.blur="label" required autocomplete="off" />
                 <x-ui.select label="Colour" name="colour" placeholder="No colour" :options="$colours" wire:model.live="colour" optional />
                 @if ($group->key === 'stage' && ! $editing?->isLocked())
                     <x-ui.select label="Meaning" name="system_meaning" placeholder="Choose…" :options="$meanings" wire:model.live="system_meaning" required hint="How reports and automatic steps treat leads in this stage" />

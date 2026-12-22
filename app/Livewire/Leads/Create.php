@@ -8,10 +8,10 @@ use App\Domain\Leads\NextStep;
 use App\Domain\Support\Money;
 use App\Domain\Support\PhoneNumber;
 use App\Enums\FollowUpType;
-use App\Enums\ProjectStatus;
 use App\Livewire\Concerns\WithFormFeedback;
 use App\Livewire\Concerns\WithLocalities;
 use App\Livewire\Concerns\WithNextStep;
+use App\Models\ChannelPartner;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\LeadSource;
@@ -31,7 +31,7 @@ class Create extends Component
     use WithFormFeedback, WithLocalities, WithNextStep;
 
     public const LABELS = [
-        'mobile' => 'Mobile number', 'name' => 'Name', 'email' => 'Email', 'source_id' => 'Source', 'project_id' => 'Project', 'bhk' => 'Bedrooms', 'budget_min' => 'Minimum budget', 'budget_max' => 'Maximum budget',
+        'mobile' => 'Mobile number', 'name' => 'Name', 'email' => 'Email', 'source_id' => 'Source', 'project_id' => 'Project', 'channel_partner_id' => 'Broker', 'bhk' => 'Bedrooms', 'budget_min' => 'Minimum budget', 'budget_max' => 'Maximum budget',
         'locality_ids' => 'Preferred locations', 'next_choice' => 'First follow-up', 'next_date' => 'Date', 'next_time' => 'Time', 'message' => 'Note',
     ];
 
@@ -48,6 +48,8 @@ class Create extends Component
     public string $source_id = '';
 
     public string $project_id = '';
+
+    public ?int $channel_partner_id = null;
 
     public string $bhk = '';
 
@@ -102,6 +104,7 @@ class Create extends Component
             $data = $this->validate(LeadRules::rules($this->all()) + $this->nextStepRules(), LeadRules::messages() + $this->nextStepMessages());
             $data['project_id'] = $data['project_id'] === LeadRules::ANY_PROJECT ? null : (int) $data['project_id'];
             $data['source_id'] = (int) $data['source_id'];
+            $data['channel_partner_id'] = LeadRules::isBrokerSource($this->source_id) ? $data['channel_partner_id'] : null;
 
             return $action->handle(RequirementRules::values($data), new NextStep(FollowUpType::Call, $this->nextAt(), 'First call'), $actor);
         });
@@ -127,7 +130,8 @@ class Create extends Component
             'assignment' => $resolver->resolve($known, $project),
             'budgetText' => $amounts ? 'Saved as '.implode(' – ', array_map(Money::full(...), $amounts)) : 'Fill one or both. "45" means 45 lakh; use Cr for crore.',
             'sources' => LeadSource::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all(),
-            'projects' => [LeadRules::ANY_PROJECT => 'Any / not sure'] + Project::query()->whereIn('status', [ProjectStatus::PreLaunch, ProjectStatus::Selling])->orderBy('name')->pluck('name', 'id')->all(),
+            'projects' => [LeadRules::ANY_PROJECT => 'Any / not sure'] + Project::query()->takingEnquiries()->orderBy('name')->pluck('name', 'id')->all(),
+            'brokers' => LeadRules::isBrokerSource($this->source_id) ? ChannelPartner::choices() : null,
             'localityNames' => $this->localityNames(),
             'nextOptions' => $this->nextOptions(['in_15', 'today_6pm', 'pick']),
         ]);

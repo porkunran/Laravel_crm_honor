@@ -2,15 +2,19 @@
 
 namespace App\Models;
 
+use App\Enums\ClaimStatus;
 use App\Enums\FollowUpStatus;
 use App\Enums\PermissionName;
 use App\Enums\SystemStage;
+use App\Enums\UnitStatus;
+use App\Enums\VisitStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +31,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $requirement_id
  * @property int|null $previous_lead_id
  * @property int $source_id
+ * @property int|null $channel_partner_id
+ * @property CarbonImmutable|null $partner_registered_at
  * @property int|null $owner_id
  * @property int|null $created_by
  * @property int $stage_id
@@ -56,8 +62,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read MasterDataOption|null $disqualifyReason
  * @property-read FollowUp|null $nextFollowUp
  * @property-read Booking|null $booking
+ * @property-read ChannelPartner|null $channelPartner
+ * @property-read SiteVisit|null $nextVisit
+ * @property-read PartnerClaim|null $pendingClaim
+ * @property-read Collection<int, PartnerClaim> $partnerClaims
  */
-#[Fillable(['customer_id', 'project_id', 'requirement_id', 'previous_lead_id', 'source_id', 'owner_id', 'created_by', 'stage_id', 'call_status_id', 'missed_calls', 'is_high_priority', 'message', 'stage_changed_at', 'first_response_due_at', 'first_response_escalates_at', 'first_response_alerted_at', 'first_response_escalated_at', 'first_contacted_at', 'last_activity_at', 'closed_at', 'closed_from_stage_id', 'lost_reason_id', 'disqualify_reason_id'])]
+#[Fillable(['customer_id', 'project_id', 'requirement_id', 'previous_lead_id', 'source_id', 'channel_partner_id', 'partner_registered_at', 'owner_id', 'created_by', 'stage_id', 'call_status_id', 'missed_calls', 'is_high_priority', 'message', 'stage_changed_at', 'first_response_due_at', 'first_response_escalates_at', 'first_response_alerted_at', 'first_response_escalated_at', 'first_contacted_at', 'last_activity_at', 'closed_at', 'closed_from_stage_id', 'lost_reason_id', 'disqualify_reason_id'])]
 class Lead extends Model
 {
     /** @use HasFactory<LeadFactory> */
@@ -70,6 +80,7 @@ class Lead extends Model
         return [
             'is_high_priority' => 'boolean',
             'missed_calls' => 'integer',
+            'partner_registered_at' => 'immutable_datetime',
             'stage_changed_at' => 'immutable_datetime',
             'first_response_due_at' => 'immutable_datetime',
             'first_response_escalates_at' => 'immutable_datetime',
@@ -160,6 +171,42 @@ class Lead extends Model
         return $this->hasOne(Booking::class);
     }
 
+    /** @return BelongsTo<ChannelPartner, $this> */
+    public function channelPartner(): BelongsTo
+    {
+        return $this->belongsTo(ChannelPartner::class)->withTrashed();
+    }
+
+    /** @return HasMany<PartnerClaim, $this> */
+    public function partnerClaims(): HasMany
+    {
+        return $this->hasMany(PartnerClaim::class);
+    }
+
+    /** @return HasOne<PartnerClaim, $this> */
+    public function pendingClaim(): HasOne
+    {
+        return $this->hasOne(PartnerClaim::class)->where('status', ClaimStatus::Pending);
+    }
+
+    /** @return HasMany<SiteVisit, $this> */
+    public function visits(): HasMany
+    {
+        return $this->hasMany(SiteVisit::class);
+    }
+
+    /** @return HasOne<SiteVisit, $this> */
+    public function nextVisit(): HasOne
+    {
+        return $this->hasOne(SiteVisit::class)->where('status', VisitStatus::Scheduled);
+    }
+
+    /** @return HasMany<Unit, $this> */
+    public function blockedUnits(): HasMany
+    {
+        return $this->hasMany(Unit::class, 'blocked_for_lead_id')->where('status', UnitStatus::Blocked);
+    }
+
     /** @return HasMany<Activity, $this> */
     public function activities(): HasMany
     {
@@ -192,6 +239,12 @@ class Lead extends Model
     public function isOpen(): bool
     {
         return $this->closed_at === null;
+    }
+
+    /** A broker brought this lead, but nobody has said which one. A refused or waiting claim does name them. */
+    public function missingBroker(): bool
+    {
+        return $this->isOpen() && $this->channel_partner_id === null && $this->source->system_key === LeadSource::CHANNEL_PARTNER && $this->partnerClaims->isEmpty();
     }
 
     public function projectName(): string

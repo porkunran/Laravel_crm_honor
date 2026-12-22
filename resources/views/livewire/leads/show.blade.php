@@ -1,5 +1,4 @@
 @use(App\Domain\Support\{DateText, PhoneNumber})
-@use(App\Enums\FollowUpType)
 @php
     $customer = $lead->customer;
     $next = $lead->nextFollowUp;
@@ -19,6 +18,8 @@
                     <div x-show="open" x-cloak x-transition.opacity x-on:click="open = false" class="absolute right-0 z-30 w-60 rounded-control border border-line bg-surface p-1.5 shadow-pop">
                         <button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-stage', { lead: {{ $lead->id }} })"><x-ui.icon name="chevron-right" />Change stage</button>
                         <button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'note' })"><x-ui.icon name="edit" />Add a note</button>
+                        <button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-visit', { lead: {{ $lead->id }} })"><x-ui.icon name="flag" />{{ $lead->nextVisit ? 'Open site visit' : 'Plan a site visit' }}</button>
+                        @unless ($lead->channelPartner || $lead->pendingClaim)<button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'broker' })"><x-ui.icon name="briefcase" />Add a broker</button>@endunless
                         <button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'project' })"><x-ui.icon name="building" />Add to another project</button>
                         <button type="button" class="{{ $menu }}" wire:click="togglePriority"><x-ui.icon name="star" />{{ $lead->is_high_priority ? 'Remove high priority' : 'Mark high priority' }}</button>
                         @if ($canAssign)<button type="button" class="{{ $menu }}" x-on:click="$dispatch('open-extras', { lead: {{ $lead->id }}, mode: 'owner' })"><x-ui.icon name="users" />Change owner</button>@endif
@@ -63,7 +64,7 @@
                     </div>
                     @if ($canWork)
                         <div class="flex flex-col gap-1.5">
-                            <x-ui.button size="sm" x-on:click="$dispatch('{{ $next->type === FollowUpType::Call ? 'open-log-call' : 'open-follow-up-done' }}', { lead: {{ $lead->id }} })">Done</x-ui.button>
+                            <x-ui.button size="sm" x-on:click="$dispatch('{{ $next->type->doneEvent() }}', { lead: {{ $lead->id }} })">Done</x-ui.button>
                             <x-ui.button size="sm" variant="secondary" x-on:click="$dispatch('open-follow-up-move', { lead: {{ $lead->id }} })">Move</x-ui.button>
                         </div>
                     @endif
@@ -71,11 +72,22 @@
             @elseif (! $lead->isOpen())
                 <section @class(['flex flex-col gap-2 rounded-card border p-3.5', 'border-success-line bg-success-soft text-success-ink' => $lead->booking, 'border-line bg-surface' => ! $lead->booking])>
                     <h2 class="text-[15px] font-semibold">{{ $lead->stage->label }}@if ($lead->closeReason()): {{ $lead->closeReason() }}@endif</h2>
-                    @if ($lead->booking)<p class="num text-[13px]">{{ $lead->booking->project->name }}, {{ $lead->booking->unit_label }} · {{ \App\Domain\Support\Money::short($lead->booking->agreement_value) }} · {{ $lead->booking->booked_on->format('d/m/Y') }}</p>@endif
+                    @if ($lead->booking)<p class="num text-[13px]">{{ $lead->booking->project->name }}, {{ $lead->booking->unit_label }} · {{ \App\Domain\Support\Money::short($lead->booking->agreement_value) }} · {{ $lead->booking->booked_on->format('d/m/Y') }}</p>
+                        @if ($canOpenBooking)<x-ui.button size="sm" variant="secondary" class="self-start" :href="route('bookings.show', $lead->booking)">Open booking {{ $lead->booking->code }}</x-ui.button>@endif
+                    @endif
                     <p class="num text-[13px]">Closed {{ $lead->closed_at->format('d/m/Y') }}</p>
                     <x-ui.button size="sm" variant="secondary" class="self-start" :href="route('leads.create', ['customer' => $customer->id])">New enquiry for {{ $customer->name }}</x-ui.button>
                 </section>
             @endif
+
+            @if ($lead->pendingClaim)
+                <x-ui.banner type="warning"><b>{{ $lead->pendingClaim->partner->label() }} says they brought this customer.</b> {{ $canAssign ? 'We already had this lead, so decide who gets the credit.' : 'A manager will decide.' }}
+                    @if ($canAssign)<span class="mt-2 flex gap-2"><x-ui.button size="sm" wire:click="decideClaim(true)">Accept</x-ui.button><x-ui.button size="sm" variant="secondary" wire:click="decideClaim(false)">Refuse</x-ui.button></span>@endif</x-ui.banner>
+            @endif
+            @foreach ($lead->blockedUnits as $unit)
+                <x-ui.banner wire:key="held-{{ $unit->id }}" type="info" icon="lock">Unit <b>{{ $unit->number }}</b> is blocked for them until {{ DateText::moment($unit->blocked_until) }}
+                    @if ($canWork)<x-slot:action><x-ui.button size="sm" x-on:click="$dispatch('open-stage', { lead: {{ $lead->id }}, stage: {{ $wonStage }}, unit: {{ $unit->id }} })">Book</x-ui.button></x-slot:action> @endif</x-ui.banner>
+            @endforeach
 
             @if ($previous = $lead->previousLead)
                 <a href="{{ route('leads.show', $previous) }}" class="flex items-center gap-3 rounded-card border border-violet-line bg-violet-soft px-3.5 py-3 text-[13px] text-violet-ink">
@@ -99,7 +111,7 @@
 
             @if ($tab === 'details')
                 <dl class="grid gap-3 text-sm sm:grid-cols-2">
-                    @foreach (['Mobile' => PhoneNumber::display($customer->primary_phone), 'Email' => $customer->email, 'Source' => $lead->source->name, 'Received' => $lead->created_at->format('d/m/Y, g:i a'), 'First contacted' => $lead->first_contacted_at?->format('d/m/Y, g:i a'), 'Location of project' => $lead->project?->locality?->name] as $label => $value)
+                    @foreach (['Mobile' => PhoneNumber::display($customer->primary_phone), 'Email' => $customer->email, 'Source' => $lead->source->name, 'Broker' => $lead->channelPartner?->label() ?? 'None', 'Received' => $lead->created_at->format('d/m/Y, g:i a'), 'First contacted' => $lead->first_contacted_at?->format('d/m/Y, g:i a'), 'Location of project' => $lead->project?->locality?->name] as $label => $value)
                         <div><dt class="text-xs text-muted">{{ $label }}</dt><dd class="num break-words font-semibold">{{ $value ?: 'Not known' }}</dd></div>
                     @endforeach
                     @if ($lead->message)<div class="sm:col-span-2"><dt class="text-xs text-muted">Original message</dt><dd class="whitespace-pre-line">{{ $lead->message }}</dd></div>@endif
