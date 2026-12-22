@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Livewire\Settings;
+
+use App\Models\AuditEntry;
+use App\Models\User;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+#[Title('Audit log')]
+class AuditLog extends Component
+{
+    use WithPagination;
+
+    public const AREAS = ['auth' => 'Sign-in', 'users' => 'People', 'teams' => 'Teams', 'master_data' => 'Lists', 'localities' => 'Locations', 'settings' => 'Settings'];
+
+    /** Column names as people know them; anything else is shown as a plain word. */
+    public const FIELDS = ['phone' => 'Mobile', 'whatsapp_phone' => 'WhatsApp', 'is_active' => 'Active', 'takes_new_leads' => 'Gets new leads', 'label' => 'Name', 'system_meaning' => 'Meaning', 'aliases' => 'Other spellings', 'manager.name' => 'Manager', 'team.name' => 'Team', 'corridor.name' => 'Corridor'];
+
+    #[Url(except: '')]
+    public string $area = '';
+
+    #[Url(except: '')]
+    public string $person = '';
+
+    #[Url(except: '')]
+    public ?string $from = '';
+
+    #[Url(except: '')]
+    public ?string $to = '';
+
+    public function mount(): void
+    {
+        $this->authorize('viewAny', AuditEntry::class);
+    }
+
+    public function updated(): void
+    {
+        $this->resetPage();
+    }
+
+    public function render(): View
+    {
+        $this->authorize('viewAny', AuditEntry::class);
+
+        return view('livewire.settings.audit-log', [
+            'entries' => AuditEntry::query()
+                ->with(['causer' => fn ($query) => $query->withTrashed(), 'subject'])
+                ->when(array_key_exists($this->area, self::AREAS), fn (Builder $query) => $query->where('log_name', $this->area))
+                ->when($this->person !== '', fn (Builder $query) => $query->where('causer_type', User::class)->where('causer_id', (int) $this->person))
+                ->when($this->date($this->from), fn (Builder $query, Carbon $date) => $query->where('created_at', '>=', $date))
+                ->when($this->date($this->to), fn (Builder $query, Carbon $date) => $query->where('created_at', '<', $date->addDay()))
+                ->orderByDesc('id')
+                ->paginate(25),
+            'people' => User::withTrashed()->orderBy('name')->pluck('name', 'id')->all(),
+        ]);
+    }
+
+    private function date(?string $value): ?Carbon
+    {
+        return Carbon::canBeCreatedFromFormat((string) $value, 'Y-m-d') ? Carbon::createFromFormat('!Y-m-d', (string) $value) : null;
+    }
+}

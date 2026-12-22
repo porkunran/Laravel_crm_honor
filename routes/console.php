@@ -1,0 +1,17 @@
+<?php
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+/*
+| cPanel runs one cron line every minute: php artisan schedule:run
+| Tasks run inside that process (Schedule::call) because many shared hosts disable proc_open.
+*/
+
+Schedule::call(fn () => Artisan::call('auth:clear-resets'))->name('clear-password-resets')->dailyAt('03:10');
+
+// Keep this last: it works through the queue for up to 55 seconds.
+Schedule::call(fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--max-time' => 55, '--tries' => 3, '--backoff' => 30]))
+    ->name('queue-worker')
+    ->everyMinute()
+    ->withoutOverlapping(5);

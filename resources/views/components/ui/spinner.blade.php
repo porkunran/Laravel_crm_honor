@@ -1,0 +1,1 @@
+<svg {{ $attributes->class('size-4 shrink-0 animate-spin') }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 109 9" /></svg>

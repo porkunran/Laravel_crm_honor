@@ -1,0 +1,167 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Screens use these names only (bg-surface, text-muted, border-line …),
+ * so the dark theme and the final brand colours are changes to this file alone.
+ */
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+    /* Surfaces and text */
+    --color-canvas: #f6f7fb;
+    --color-surface: #ffffff;
+    --color-sunken: #eef0f4;
+    --color-line: #e4e7ee;
+    --color-control: #8a93a5; /* input borders: 3:1 against the surface */
+    --color-ink: #111827;
+    --color-muted: #5b6474;
+
+    /* Brand: indigo until Honour Housing's colours arrive */
+    --color-brand: #4f46e5;
+    --color-brand-hover: #4338ca;
+    --color-on-brand: #ffffff;
+    --color-brand-soft: #eef2ff;
+    --color-brand-line: #c7d2fe;
+    --color-brand-ink: #3730a3;
+
+    /* Status: soft = background, line = border, ink = text on soft or surface */
+    --color-success: #15803d;
+    --color-success-soft: #dcfce7;
+    --color-success-line: #86efac;
+    --color-success-ink: #166534;
+    --color-warning: #b45309;
+    --color-warning-soft: #fef3c7;
+    --color-warning-line: #fcd34d;
+    --color-warning-ink: #92400e;
+    --color-danger: #dc2626;
+    --color-danger-soft: #fee2e2;
+    --color-danger-line: #fca5a5;
+    --color-danger-ink: #991b1b;
+    --color-info: #1d4ed8;
+    --color-info-soft: #dbeafe;
+    --color-info-line: #93c5fd;
+    --color-info-ink: #1e40af;
+    --color-violet: #6d28d9;
+    --color-violet-soft: #ede9fe;
+    --color-violet-line: #c4b5fd;
+    --color-violet-ink: #5b21b6;
+
+    /* Shape and size */
+    --radius-control: 0.75rem;
+    --radius-card: 1rem;
+    --radius-sheet: 1.5rem;
+    --spacing-control: 2.75rem; /* 44px touch target */
+    --spacing-control-lg: 3.125rem;
+    --shadow-card: 0 1px 2px rgb(17 24 39 / 0.04);
+    --shadow-pop: 0 8px 24px rgb(17 24 39 / 0.16);
+}
+
+.dark {
+    color-scheme: dark;
+
+    --color-canvas: #0d1117;
+    --color-surface: #161b26;
+    --color-sunken: #222938;
+    --color-line: #2c3445;
+    --color-control: #6b7688;
+    --color-ink: #f1f3f8;
+    --color-muted: #a3adbf;
+
+    --color-brand: #4f46e5;
+    --color-brand-hover: #6058ea;
+    --color-brand-soft: #252a52;
+    --color-brand-line: #414a8c;
+    --color-brand-ink: #b4bcff;
+
+    --color-success: #22c55e;
+    --color-success-soft: #12331f;
+    --color-success-line: #1f6b3b;
+    --color-success-ink: #86efac;
+    --color-warning: #f59e0b;
+    --color-warning-soft: #3a2a0c;
+    --color-warning-line: #7c5a14;
+    --color-warning-ink: #fcd34d;
+    --color-danger: #f87171;
+    --color-danger-soft: #401a1d;
+    --color-danger-line: #853036;
+    --color-danger-ink: #fca5a5;
+    --color-info: #60a5fa;
+    --color-info-soft: #16294d;
+    --color-info-line: #2b4f8f;
+    --color-info-ink: #a5c8fd;
+    --color-violet: #a78bfa;
+    --color-violet-soft: #2e2255;
+    --color-violet-line: #57449a;
+    --color-violet-ink: #cfc1fd;
+}
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        @apply bg-canvas font-sans text-ink antialiased;
+    }
+
+    button,
+    [role='button'],
+    select,
+    summary {
+        cursor: pointer;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-brand);
+        outline-offset: 2px;
+    }
+
+    .dark :focus-visible {
+        outline-color: var(--color-brand-ink);
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@utility num {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Shared look of text-like form controls. */
+@utility control {
+    @apply h-control-lg w-full rounded-control border border-control bg-surface px-3 text-[15px] text-ink;
+
+    &::placeholder {
+        color: var(--color-muted);
+    }
+
+    &:focus {
+        outline: 2px solid var(--color-brand);
+        outline-offset: -1px;
+        border-color: var(--color-brand);
+    }
+
+    &[aria-invalid='true'] {
+        border-color: var(--color-danger);
+        border-width: 1.5px;
+    }
+
+    &:disabled {
+        @apply cursor-not-allowed bg-sunken text-muted;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}

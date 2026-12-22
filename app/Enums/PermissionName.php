@@ -1,0 +1,14 @@
+<?php
+
+namespace App\Enums;
+
+/** Permissions are added with the milestone that first checks them. */
+enum PermissionName: string
+{
+    case ViewTeam = 'team.view';
+    case ManageUsers = 'users.manage';
+    case ManageMasterData = 'master_data.manage';
+    case ManageSettings = 'settings.manage';
+    case ViewAudit = 'audit.view';
+    case ViewStyleguide = 'styleguide.view';
+}

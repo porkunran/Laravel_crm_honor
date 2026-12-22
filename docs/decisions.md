@@ -1,0 +1,69 @@
+# Decisions
+
+Approved with the Milestone 1 plan. Where another document disagrees with this file, this file wins.
+
+## Decided at kickoff
+
+| Topic | Decision |
+| --- | --- |
+| Lead stages | 6 open stages: New, Contacted, Qualified, Visit scheduled, Visit done, Negotiation. Closed: Won, Lost, Disqualified |
+| Call status | Separate from stage: Callback, RNR 1/2/3, Not responding, Future prospect. Set from the log-call outcome, shown on lead cards, filterable on the Leads list. Future prospect requires a revisit date and creates a follow-up for it |
+| Excel leads | Name, Mobile, Source required. Other gaps import as "Incomplete" with an automatic first call. Automatic sources work the same way |
+| Match outreach | Sending marks the match Contacted with a 2-day reminder. A lead opens on a reply or when the executive taps New lead |
+| Visibility | Owning any lead of a customer gives read-only access to their full history. You act only on your own leads |
+
+## Business-rule gaps
+
+| # | Gap or conflict | Rule |
+| --- | --- | --- |
+| 1 | Project is required, but Scenario 1 has a customer no project fits | "Any / not sure" (as in the design) is stored as no project. One such open lead per customer |
+| 2 | Nothing says what happens to a Won lead when its booking is cancelled | Lead becomes Lost, reason "Booking cancelled". Commission is reversed. The original booking still counts in its month; the cancellation is shown separately |
+| 3 | After 3 missed calls the lead goes to "manager review", but it must still have a next action | A "Manager review" follow-up is assigned to the manager |
+| 4 | A 2-hour RNR retry or 15-minute alert can fall after 8 pm | It moves to 9 am the next day. The first-response clock runs only 9 am–8 pm |
+| 5 | Future prospects would be flagged stale after 7 days | Not stale until the revisit date passes |
+| 6 | "Do not contact" stops follow-up prompts, but open leads need one | Setting it closes the customer's open leads as Lost, "Opted out" |
+| 7 | Lost leads stay in matching: CLAUDE.md says all, one table lists only two reasons. "Bought elsewhere" is excluded forever in one place, 12 months in another | All lost reasons stay in. Bought elsewhere is excluded for 12 months (a setting). Opted out is excluded always |
+| 8 | Scoring has no rule for missing details, minimum-only budgets, or carpet vs saleable | Missing = 0 points, shown as "not given". Below minimum budget = full points within 10%, then partial. Area and rate use saleable. Price excludes GST and registration |
+| 9 | Alert "once per customer–configuration" vs "once per requirement × unit type" | Requirement × unit type, as in CLAUDE.md. A price change updates the score without a second alert |
+| 10 | "Sold out" when no unit is Available would trigger if the last unit is only blocked for 48 h | Sold out only when every unit is booked or sold |
+| 11 | Second broker refused: per customer or per project? | Per customer, while any broker-credited lead is open. If the customer already has a non-broker lead, a manager decides |
+| 12 | KYC files are for the "CRM team", but only three roles exist | A separate "manage booking documents" permission: admins have it, others only if granted |
+| 13 | Executive enters a mobile that belongs to a colleague's customer | They see only the name and owner. The new enquiry goes to the existing owner |
+| 14 | Mobile rule allows Indian numbers only; NRI buyers would be rejected | Form keeps the 10-digit rule. Automatic sources accept foreign numbers instead of losing the lead |
+| 15 | Daily email runs Mon–Sat but the team works 7 days, so Saturday is never reported | Monday's email covers Saturday and Sunday |
+
+## Conflicts between the documents
+
+| Conflict | Resolution |
+| --- | --- |
+| Phone bottom nav differs between architecture and prompts | Home, Leads, Follow-ups, Matches, Reports (prompts and all designs). Search goes in the top bar |
+| Telecaller → sales "handover" vs one team | No handover. Phase is only a label |
+| "5 required fields" vs 6 | 6 |
+| Unknown email senders: ignored vs never lost | Kept 30 days and viewable, outside the review queue |
+| Unit status is never hand-edited, but the Excel sheet has a status column | Import may set Available only. Existing sales are entered as bookings |
+| Instagram message button is in the scenarios, but Instagram messaging is a later phase | Not shown at launch |
+| Exports: executives cannot export, but list screens have CSV | Button and route are limited to managers and admins |
+
+## Technical
+
+| Point | What we do |
+| --- | --- |
+| **"Never assume shell" vs `php artisan migrate`, `git pull` and Composer on the server** | Build locally and upload. Migrations run from a one-time cron command, or over SSH if your plan has it |
+| Shared hosts often disable `proc_open`, which background scheduling needs | Run the queue inside the scheduler process, so it is not needed |
+| 30-second polling would keep every session alive, so the 30-minute timeout never fires | Count only real user actions as activity |
+| Medians cannot be summed from daily rows, and win/loss needs detail `daily_metrics` lacks | Counts and money come from `daily_metrics`. Medians and win/loss splits query leads directly |
+| An embedded website form cannot hide an HMAC secret | HMAC for server-to-server posts. The embedded form is hosted by the CRM with Turnstile |
+| 60 webhooks a minute per source could reject Meta or WhatsApp bursts | Limit applies to the public API. Correctly signed webhooks get a much higher limit |
+| Undo import vs history that can never be deleted | Undo removes only untouched records. Anything worked on since is kept and listed |
+| Erasing a customer must also cover copies | Also clears message text, raw payloads, import rows and KYC files |
+| Later tables are needed earlier | `lead_sources` and basic `projects` move to M2, with a basic booking so Won works. M3 completes them |
+| `audit_logs` vs activitylog; `role_permissions` vs spatie | Use the packages' own tables |
+
+## Tools and setup
+
+- Packages added to the approved list: `laravel/fortify`; for tests only, `pest-plugin-laravel`, `pest-plugin-livewire` and `pest-plugin-browser`.
+- Pest 4 and activitylog 4, because their next versions need PHP 8.4. Playwright is pinned to 1.59.1: the Pest browser plugin cannot start newer versions.
+- Local MySQL 8.4 from Homebrew on port 3307. XAMPP's MariaDB is not used.
+- This folder has its own Git repository.
+- `webklex/laravel-imap` and `maatwebsite/excel` are installed in Milestone 4, when they are first used.
+- The menu lists only screens that exist. Leads, Follow-ups, Matches, Reports, search and the bell arrive with their milestones.
