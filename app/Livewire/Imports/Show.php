@@ -7,14 +7,21 @@ use App\Actions\Imports\ContinueImport;
 use App\Actions\Imports\RunImport;
 use App\Actions\Imports\UndoImport;
 use App\Domain\Imports\ImportColumns;
+use App\Domain\Imports\OldNames;
 use App\Domain\Imports\WorkbookReader;
+use App\Domain\Intake\NameMatcher;
+use App\Domain\Support\MasterData;
 use App\Enums\DuplicateChoice;
+use App\Enums\ImportKind;
 use App\Enums\ImportRowStatus;
 use App\Enums\ImportStatus;
+use App\Enums\SystemStage;
 use App\Livewire\Concerns\WithActor;
 use App\Livewire\Concerns\WithFormFeedback;
 use App\Models\Import;
 use App\Models\ImportRow;
+use App\Rules\OldNameRules;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -44,6 +51,16 @@ class Show extends Component
     #[Locked]
     public array $columns = [];
 
+    /** @var array<string, list<array{name: string, rows: int}>> the names of the old CRM still to be matched; empty when not at that step */
+    #[Locked]
+    public array $toDecide = [];
+
+    /** @var array<string, array<int, array<string, int|string|null>>> what each of them is here */
+    public array $choices = [];
+
+    /** When old open leads without a next date are due. */
+    public string $review_on = '';
+
     public string $duplicates = '';
 
     public bool $starts_timer = false;
@@ -64,6 +81,7 @@ class Show extends Component
         $this->authorize('view', $import);
         $this->importId = $import->id;
         $this->duplicates = $import->duplicates->value;
+        $this->review_on = CarbonImmutable::today()->addWeek()->toDateString();
 
         if ($import->status === ImportStatus::Mapping) {
             $this->readColumns($import, $reader);
@@ -85,6 +103,13 @@ class Show extends Component
     {
         $import = $this->import('update');
         abort_unless($import->status === ImportStatus::Preview, 409);
+
+        if ($import->path === null) {
+            $this->notify('The file was deleted, because a customer in it asked to be erased. Upload a new file to change the columns.', 'warning');
+
+            return;
+        }
+
         $this->readColumns($import, $reader);
         $this->rematching = true;
     }
@@ -95,11 +120,70 @@ class Show extends Component
 
         $this->submit(function () use ($action, $import) {
             $this->validate(['mapping' => ['array'], 'mapping.*' => ['array'], 'mapping.*.*' => ['nullable', 'integer', 'min:0']]);
-            $action->handle($import, array_map(fn (array $fields) => array_map(fn (mixed $column) => $column === '' || $column === null ? null : (int) $column, $fields), $this->mapping), $this->actor());
+
+            if ($import->kind !== ImportKind::History) {
+                $action->handle($import, $this->chosenColumns(), $this->actor());
+
+                return;
+            }
+
+            $names = $action->names($import, $this->chosenColumns());
+            $this->toDecide = array_map(fn (array $entries) => array_map(fn (array $entry) => ['name' => $entry['name'], 'rows' => $entry['rows']], $entries), $names);
+            $this->choices = array_map(fn (array $entries) => array_column($entries, 'choice'), $names);
         });
 
-        $this->reset('rematching', 'columns', 'show');
+        if ($this->toDecide === []) {
+            $this->checked();
+        }
+    }
+
+    public function backToColumns(): void
+    {
+        $this->reset('toDecide', 'choices');
+        $this->clearFormFeedback();
+    }
+
+    /** Another stage needs another reason. Without a key, several choices were sent at once; the rules check those. */
+    public function updatedChoices(mixed $value, ?string $key = null): void
+    {
+        if (preg_match('/^status\.(\d+)\.stage$/', (string) $key, $parts) === 1) {
+            $this->choices['status'][(int) $parts[1]]['reason'] = '';
+        }
+    }
+
+    /** Old leads only: every name of the old CRM has a place here, so the rows can be checked. */
+    public function match(CheckImport $action, MasterData $masterData): void
+    {
+        $import = $this->import('update');
+        abort_if($this->toDecide === [], 409);
+
+        $this->submit(function () use ($action, $import, $masterData) {
+            $this->validate(OldNameRules::rules($this->toDecide, $this->choices, new OldNames($import->user, $masterData), $masterData), OldNameRules::messages());
+            $chosen = $action->remembered($import);
+
+            foreach ($this->toDecide as $list => $entries) {
+                foreach ($entries as $index => $entry) {
+                    $choice = array_map(fn (mixed $id) => $id === '' || $id === null ? null : (int) $id, $this->choices[$list][$index]);
+                    $chosen[$list][NameMatcher::key($entry['name'])] = $list === 'status' ? $choice : $choice['to'];
+                }
+            }
+
+            $action->handle($import, $this->chosenColumns(), $this->actor(), $chosen);
+        });
+
+        $this->checked();
+    }
+
+    private function checked(): void
+    {
+        $this->reset('rematching', 'columns', 'show', 'toDecide', 'choices');
         $this->resetPage();
+    }
+
+    /** @return array<string, array<string, int|null>> */
+    private function chosenColumns(): array
+    {
+        return array_map(fn (array $fields) => array_map(fn (mixed $column) => $column === '' || $column === null ? null : (int) $column, $fields), $this->mapping);
     }
 
     public function edit(int $rowId): void
@@ -149,8 +233,8 @@ class Show extends Component
         $import = $this->import('update');
 
         $this->submit(function () use ($action, $import) {
-            $this->validate(['starts_timer' => ['boolean'], 'duplicates' => ['required', Rule::in(array_keys(DuplicateChoice::choices($import->kind)))]], ['duplicates.*' => 'Choose what to do with the ones we already have']);
-            $action->handle($import, DuplicateChoice::from($this->duplicates), $this->actor(), $this->starts_timer);
+            $this->validate(['starts_timer' => ['boolean'], 'review_on' => $import->kind === ImportKind::History ? ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before:+1 year'] : [], 'duplicates' => ['required', Rule::in(array_keys(DuplicateChoice::choices($import->kind)))]], ['duplicates.*' => 'Choose what to do with the ones we already have', 'review_on.*' => 'Choose a day from today on, within a year']);
+            $action->handle($import, DuplicateChoice::from($this->duplicates), $this->actor(), $this->starts_timer, $import->kind === ImportKind::History ? CarbonImmutable::parse($this->review_on) : null);
         });
 
         $this->show = '';
@@ -174,7 +258,7 @@ class Show extends Component
         $this->resetPage();
     }
 
-    public function render(): View
+    public function render(MasterData $masterData): View
     {
         $import = $this->import('view');
         $counts = $import->counts();
@@ -182,18 +266,20 @@ class Show extends Component
         $isPreview = $import->status === ImportStatus::Preview;
         $existing = $isPreview ? $import->rows()->where('status', ImportRowStatus::Ready)->where('is_existing', true)->count() : 0;
 
-        $rows = $import->rows()->orderBy('id')
+        $rows = $import->rows()->orderBy($import->kind === ImportKind::History ? 'row_number' : 'id')
             ->when($this->show === 'existing', fn ($query) => $query->where('is_existing', true)->where('status', ImportRowStatus::Ready))
             ->when(ImportRowStatus::tryFrom($this->show), fn ($query, ImportRowStatus $status) => $query->where('status', $status));
 
         return view('livewire.imports.show', [
             'import' => $import,
             'step' => match (true) {
+                $this->toDecide !== [] => 'names',
                 $import->status === ImportStatus::Mapping || $this->rematching => 2,
                 $isPreview => 3,
                 default => 4,
             },
             'sheets' => $sheets,
+            'names' => $this->toDecide ? $this->nameOptions($import, $masterData) : [],
             'counts' => $counts,
             'total' => array_sum($counts),
             'existing' => $existing,
@@ -202,6 +288,23 @@ class Show extends Component
             'mayUpdate' => $this->actor()->can('update', $import),
             'mayUndo' => $import->canStillBeUndone() && $this->actor()->can('undo', $import),
         ]);
+    }
+
+    /** @return array{options: array<string, array<int, string>>, meanings: array<int, string>} */
+    private function nameOptions(Import $import, MasterData $masterData): array
+    {
+        $names = new OldNames($import->user, $masterData);
+        $lists = ['stage', 'call_status', 'lost_reason', 'disqualify_reason', ...array_diff(array_keys($this->toDecide), ['status', 'lost_reason'])];
+
+        return [
+            'options' => array_combine($lists, array_map($names->options(...), $lists)),
+            'meanings' => $masterData->choices('stage')->mapWithKeys(fn ($stage) => [$stage->id => match (true) {
+                $stage->system_meaning === SystemStage::Lost => 'lost_reason',
+                $stage->system_meaning === SystemStage::Disqualified => 'disqualify_reason',
+                $stage->system_meaning === SystemStage::Won => 'won',
+                default => 'open',
+            }])->all(),
+        ];
     }
 
     private function import(string $ability): Import

@@ -9,6 +9,9 @@ use libphonenumber\PhoneNumberUtil;
 /** Phone numbers are stored as E.164 (+919840012345) and shown as "+91 98400 12345". */
 final class PhoneNumber
 {
+    /** What stands in place of the number of an erased customer, followed by their id. */
+    public const ERASED = 'erased-';
+
     /** Normalizes any typed number to E.164. Numbers without a country code are read as Indian. */
     public static function toE164(?string $input): ?string
     {
@@ -41,6 +44,6 @@ final class PhoneNumber
             return "+91 {$parts[1]} {$parts[2]}";
         }
 
-        return (string) $e164;
+        return str_starts_with((string) $e164, self::ERASED) ? 'Mobile erased' : (string) $e164;
     }
 }

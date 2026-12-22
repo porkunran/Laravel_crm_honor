@@ -4,6 +4,7 @@ namespace App\Actions\Imports;
 
 use App\Actions\Inventory\RemoveUnit;
 use App\Actions\Inventory\RemoveUnitConfiguration;
+use App\Domain\Support\MasterData;
 use App\Enums\ImportRowStatus;
 use App\Enums\ImportStatus;
 use App\Models\Activity;
@@ -22,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 /** Takes back what an import created, within 24 hours. Anything somebody has worked on since stays, and is listed. */
 class UndoImport
 {
-    public function __construct(private readonly RemoveUnit $removeUnit, private readonly RemoveUnitConfiguration $removeType) {}
+    public function __construct(private readonly RemoveUnit $removeUnit, private readonly RemoveUnitConfiguration $removeType, private readonly MasterData $masterData) {}
 
     /** @return array{undone: int, kept: int} */
     public function handle(Import $import, User $actor): array
@@ -73,8 +74,15 @@ class UndoImport
             ->whereNotIn('lead_id', ImportRow::query()->where('import_id', $row->import_id)->where('status', ImportRowStatus::Undone)->whereNotNull('record_id')->select('record_id'))
             ->exists();
 
-        if ($touched || ! $lead->isOpen()) {
+        // A lead of the old CRM may have come in closed.
+        if ($touched || (! $lead->isOpen() && ! $lead->is_history)) {
             return "Kept: {$lead->code} has been worked on";
+        }
+
+        // The import itself wrote down that they opted out.
+        if ($lead->is_history && $customer->do_not_contact_at && $lead->lost_reason_id === $this->masterData->option('lost_reason.opted_out')->id && $customer->do_not_contact_at->equalTo($lead->closed_at)) {
+            $customer->consents()->where('withdrawn_at', $customer->do_not_contact_at)->update(['withdrawn_at' => null]);
+            $customer->update(['do_not_contact_at' => null]);
         }
 
         $lead->followUps()->get()->each->delete();

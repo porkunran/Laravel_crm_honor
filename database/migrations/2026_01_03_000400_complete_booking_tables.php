@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('registration_office', 100)->nullable();
             $table->string('registration_number', 50)->nullable();
             $table->date('handed_over_on')->nullable();
-            $table->timestamp('cancelled_at')->nullable()->index();
+            $table->dateTime('cancelled_at')->nullable()->index();
             $table->foreignId('cancelled_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->string('cancel_reason', 500)->nullable();
             $table->unsignedBigInteger('refund_amount')->nullable();
@@ -46,7 +46,7 @@ return new class extends Migration
             $table->string('title', 100);
             $table->unsignedBigInteger('amount');
             $table->date('due_on')->nullable(); // null = waits for a stage of construction
-            $table->timestamp('reminded_at')->nullable();
+            $table->dateTime('reminded_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 
@@ -76,7 +76,7 @@ return new class extends Migration
             $table->date('applied_on')->nullable();
             $table->date('sanctioned_on')->nullable();
             $table->date('disbursed_on')->nullable();
-            $table->timestamp('pending_alerted_at')->nullable();
+            $table->dateTime('pending_alerted_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });
@@ -104,10 +104,10 @@ return new class extends Migration
             $table->unsignedBigInteger('amount'); // 0 = no rate was set; an admin enters it on approval
             $table->string('status', 20)->default('pending')->index();
             $table->foreignId('approved_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('approved_at')->nullable();
+            $table->dateTime('approved_at')->nullable();
             $table->date('paid_on')->nullable();
             $table->string('payment_reference', 100)->nullable();
-            $table->timestamp('reversed_at')->nullable();
+            $table->dateTime('reversed_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });

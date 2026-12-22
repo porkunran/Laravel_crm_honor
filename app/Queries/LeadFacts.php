@@ -26,6 +26,8 @@ final class LeadFacts
     /** From an enquiry to a booking. Each step also counts the leads that went further. */
     public const STEPS = [0 => 'Enquired', 1 => 'Contacted', 2 => 'Qualified', 3 => 'Visit planned', 4 => 'Visited', 5 => 'Negotiation', 6 => 'Booked'];
 
+    private const NOT_KNOWN = 'Not known (old CRM)';
+
     private const SLOW_MINUTES = 120;
 
     public function __construct(private readonly Settings $settings) {}
@@ -45,8 +47,8 @@ final class LeadFacts
                 when coalesce(needs.budget_max, needs.budget_min) < 4000000 then 2 when coalesce(needs.budget_max, needs.budget_min) < 5000000 then 3
                 when coalesce(needs.budget_max, needs.budget_min) < 7500000 then 4 when coalesce(needs.budget_max, needs.budget_min) <= 10000000 then 5 else 6 end
                 from customer_requirements needs where needs.id = leads.requirement_id), 0)',
-            LeadFact::Response => "case when leads.first_contacted_at is null then 0 when {$this->responseMinutes()} <= {$this->settings->integer('leads.first_response_minutes')} then 1 when {$this->responseMinutes()} <= ".self::SLOW_MINUTES.' then 2 else 3 end',
-            LeadFact::FollowUps => "(select case when count(*) = 0 then 0 when count(*) <= 2 then 1 when count(*) <= 5 then 2 else 3 end from follow_ups done where done.lead_id = leads.id and done.status = 'done' and done.deleted_at is null)",
+            LeadFact::Response => "case when leads.is_history then 4 when leads.first_contacted_at is null then 0 when {$this->responseMinutes()} <= {$this->settings->integer('leads.first_response_minutes')} then 1 when {$this->responseMinutes()} <= ".self::SLOW_MINUTES.' then 2 else 3 end',
+            LeadFact::FollowUps => "if(leads.is_history, 4, (select case when count(*) = 0 then 0 when count(*) <= 2 then 1 when count(*) <= 5 then 2 else 3 end from follow_ups done where done.lead_id = leads.id and done.status = 'done' and done.deleted_at is null))",
             LeadFact::Reached => $this->reached(),
             // One lead can have several of these, so they are only filtered on, never grouped by.
             LeadFact::Place, LeadFact::Objection => throw new LogicException("{$fact->value} is not one value per lead"),
@@ -93,8 +95,8 @@ final class LeadFacts
             LeadFact::Reason, LeadFact::Stage, LeadFact::Objection => MasterDataOption::withTrashed()->pluck('label', 'id')->all() + [0 => 'Not given'],
             LeadFact::Band => self::BANDS,
             LeadFact::Bhk => [1 => '1 BHK', 2 => '2 BHK', 3 => '3 BHK', 4 => '4+ BHK', 0 => 'Bedrooms not known'],
-            LeadFact::Response => [1 => "Within {$minutes} minutes", 2 => 'Within 2 working hours', 3 => 'Later than 2 working hours', 0 => 'Never contacted'],
-            LeadFact::FollowUps => [0 => 'None', 1 => '1–2 follow-ups', 2 => '3–5 follow-ups', 3 => '6 or more follow-ups'],
+            LeadFact::Response => [1 => "Within {$minutes} minutes", 2 => 'Within 2 working hours', 3 => 'Later than 2 working hours', 0 => 'Never contacted', 4 => self::NOT_KNOWN],
+            LeadFact::FollowUps => [0 => 'None', 1 => '1–2 follow-ups', 2 => '3–5 follow-ups', 3 => '6 or more follow-ups', 4 => self::NOT_KNOWN],
             LeadFact::Reached => self::STEPS,
             LeadFact::Place => Locality::query()->whereNull('parent_id')->pluck('name', 'id')->all() + [0 => 'any location'],
             LeadFact::Campaign => Campaign::withTrashed()->pluck('name', 'id')->all() + [0 => 'No campaign'],

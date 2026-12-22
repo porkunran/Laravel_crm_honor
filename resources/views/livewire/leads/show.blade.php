@@ -115,10 +115,12 @@
                     @foreach (['Mobile' => PhoneNumber::display($customer->primary_phone), 'Email' => $customer->email, 'Source' => implode(' · ', array_filter([$lead->source->name, $lead->form_name])), 'Broker' => $lead->channelPartner?->label() ?? 'None', 'Received' => $lead->created_at->format('d/m/Y, g:i a'), 'First contacted' => $lead->first_contacted_at?->format('d/m/Y, g:i a'), 'Location of project' => $lead->project?->locality?->name] as $label => $value)
                         <div><dt class="text-xs text-muted">{{ $label }}</dt><dd class="num break-words font-semibold">{{ $value ?: 'Not known' }}</dd></div>
                     @endforeach
+                    <x-crm.custom-fields :$answers />
                     @if ($lead->message)<div class="sm:col-span-2"><dt class="text-xs text-muted">Original message</dt><dd class="whitespace-pre-line">{{ $lead->message }}</dd></div>@endif
                 </dl>
                 <div class="flex flex-wrap gap-2">
-                    @if ($canWork)<x-ui.button size="sm" variant="secondary" icon="edit" x-on:click="$dispatch('open-customer-edit', { customer: {{ $customer->id }} })">Edit contact details</x-ui.button>@endif
+                    @if ($canWork && $canEditCustomer && $answers)<x-ui.button size="sm" variant="secondary" icon="edit" x-on:click="$dispatch('open-custom-fields', { entity: 'lead', id: {{ $lead->id }} })">Edit more details</x-ui.button>@endif
+                    @if ($canWork && $canEditCustomer)<x-ui.button size="sm" variant="secondary" icon="edit" x-on:click="$dispatch('open-customer-edit', { customer: {{ $customer->id }} })">Edit contact details</x-ui.button>@endif
                     <x-ui.button size="sm" variant="secondary" :href="route('customers.show', $customer)">Customer profile · {{ $customer->leads->count() }} {{ $customer->leads->count() === 1 ? 'lead' : 'leads' }}</x-ui.button>
                 </div>
             @elseif ($tab === 'requirement')
@@ -127,7 +129,8 @@
                         <div><dt class="text-xs text-muted">{{ $label }}</dt><dd class="num whitespace-pre-line font-semibold">{{ $value ?: 'Not given' }}</dd></div>
                     @endforeach
                 </dl>
-                @if ($requirement?->fulfilled_by_booking_id)<p class="text-sm text-muted">Met by a booking, so it is no longer matched to projects.</p>@endif
+                @if ($requirement?->fulfilled_by_booking_id)<p class="text-sm text-muted">Met by a booking, so it is no longer matched to projects.</p>
+                @elseif ($requirement && ! $requirement->is_active)<p class="text-sm text-muted">They bought, so it is no longer matched to projects.</p>@endif
                 @if ($canWork && $lead->isOpen())<x-ui.button size="sm" variant="secondary" icon="edit" class="self-start" x-on:click="$dispatch('open-requirement', { lead: {{ $lead->id }} })">Edit requirement</x-ui.button>@endif
             @else
                 <livewire:leads.timeline :customer-id="$customer->id" :lead-id="$lead->id" wire:key="timeline-{{ $lead->id }}" />
@@ -141,5 +144,6 @@
         <livewire:leads.extras-sheet />
         <livewire:leads.requirement-sheet />
         <livewire:customers.edit-sheet />
+        @if ($answers)<livewire:custom-fields.sheet />@endif
     @endif
 </div>

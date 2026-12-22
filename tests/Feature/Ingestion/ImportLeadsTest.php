@@ -278,3 +278,25 @@ test('files and their rows are forgotten on time', function () {
     expect($import->fresh()->path)->toBeNull()->and($import->rows()->sole()->data)->toBeNull();
     $this->actingAs($import->user)->get(route('imports.show', $import))->assertOk();
 });
+
+test('the counts of a whole sheet add up to its rows, and to the leads and customers made', function () {
+    [$manager, $priya] = managerWithExecutive();
+    $project = projectWithUnits('A101');
+    Lead::factory()->ownedBy($priya)->lost()->create()->customer->update(['primary_phone' => '+919840010001']);
+    $row = fn (int $number, array $change = []) => array_values(array_replace(array_combine(HEADINGS, ["Person {$number}", 9_840_010_000 + $number, 'Walk-in', '', $project->name, '2 BHK', '', '45 L', '', '15/12/2026', $priya->name, '']), $change));
+
+    // 150 rows: number 1 is already a customer, every 25th has no source, and the last 10 repeat an earlier mobile.
+    $rows = array_map(fn (int $number) => $row($number, $number % 25 === 0 ? ['Source' => ''] : []), range(1, 140));
+    $rows = [...$rows, ...array_map(fn (int $number) => $row($number), range(2, 11))];
+    [$leads, $customers] = [Lead::count(), Customer::count()];
+
+    $import = checkedImport($rows, $manager);
+    expect(array_sum($import->counts()))->toBe(150)->and($import->counts()['error'])->toBe(5);
+    app(RunImport::class)->handle($import, DuplicateChoice::Skip, $manager);
+
+    $counts = $import->fresh()->counts();
+    expect($import->fresh()->status)->toBe(ImportStatus::Done)->and(array_sum($counts))->toBe(150)
+        ->and($counts['error'])->toBe(5)->and($counts['skipped'])->toBe(11)->and($counts['imported'])->toBe(134)
+        ->and(Lead::count() - $leads)->toBe(134)->and(Customer::count() - $customers)->toBe(134)
+        ->and(Lead::query()->where('owner_id', $priya->id)->open()->whereHas('nextFollowUp')->count())->toBe(134);
+});

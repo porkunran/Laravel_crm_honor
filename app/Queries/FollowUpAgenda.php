@@ -8,6 +8,8 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as BaseCollection;
+use Illuminate\Support\Facades\DB;
 
 /** Follow-ups by day for the Follow-ups page and Home. */
 final class FollowUpAgenda
@@ -24,6 +26,16 @@ final class FollowUpAgenda
     public function due(User $viewer, CarbonImmutable $from, CarbonImmutable $to, ?int $personId = null): Collection
     {
         return $this->open($viewer, $personId)->whereBetween('due_at', [$from->max(now()), $to])->orderBy('due_at')->limit(self::LIMIT)->get();
+    }
+
+    /** @return BaseCollection<string, Collection<int, FollowUp>> the first few of each day (Y-m-d), late ones included */
+    public function calendar(User $viewer, CarbonImmutable $from, CarbonImmutable $to, ?int $personId = null, int $aDay = 3): BaseCollection
+    {
+        // Numbered in the database, so a month with thousands of follow-ups loads only what is shown.
+        $numbered = $this->open($viewer, $personId)->withoutEagerLoads()->whereBetween('due_at', [$from, $to])->toBase()->selectRaw('id, row_number() over (partition by date(due_at) order by due_at, id) as place');
+        $ids = DB::query()->fromSub($numbered, 'numbered')->where('place', '<=', $aDay)->pluck('id');
+
+        return FollowUp::query()->whereKey($ids)->with('customer')->orderBy('due_at')->orderBy('id')->get()->groupBy(fn (FollowUp $followUp) => $followUp->due_at->toDateString());
     }
 
     /** @return Collection<int, FollowUp> */

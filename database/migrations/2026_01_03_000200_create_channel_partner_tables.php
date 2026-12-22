@@ -34,7 +34,7 @@ return new class extends Migration
 
         Schema::table('leads', function (Blueprint $table) {
             $table->foreignId('channel_partner_id')->nullable()->after('source_id')->constrained()->restrictOnDelete();
-            $table->timestamp('partner_registered_at')->nullable()->after('channel_partner_id');
+            $table->dateTime('partner_registered_at')->nullable()->after('channel_partner_id');
         });
 
         // Each time a broker says "this customer is mine", with what was decided.
@@ -47,7 +47,7 @@ return new class extends Migration
             $table->string('reason')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->foreignId('decided_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('decided_at')->nullable();
+            $table->dateTime('decided_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 

@@ -22,14 +22,14 @@ return new class extends Migration
             $table->unsignedTinyInteger('missed_calls')->default(0);
             $table->boolean('is_high_priority')->default(false);
             $table->text('message')->nullable();
-            $table->timestamp('stage_changed_at')->nullable();
-            $table->timestamp('first_response_due_at')->nullable();
-            $table->timestamp('first_response_escalates_at')->nullable();
-            $table->timestamp('first_response_alerted_at')->nullable();
-            $table->timestamp('first_response_escalated_at')->nullable();
-            $table->timestamp('first_contacted_at')->nullable();
-            $table->timestamp('last_activity_at')->nullable();
-            $table->timestamp('closed_at')->nullable();
+            $table->dateTime('stage_changed_at')->nullable();
+            $table->dateTime('first_response_due_at')->nullable();
+            $table->dateTime('first_response_escalates_at')->nullable();
+            $table->dateTime('first_response_alerted_at')->nullable();
+            $table->dateTime('first_response_escalated_at')->nullable();
+            $table->dateTime('first_contacted_at')->nullable();
+            $table->dateTime('last_activity_at')->nullable();
+            $table->dateTime('closed_at')->nullable();
             $table->foreignId('closed_from_stage_id')->nullable()->constrained('master_data_options')->restrictOnDelete();
             $table->foreignId('lost_reason_id')->nullable()->constrained('master_data_options')->restrictOnDelete();
             $table->foreignId('disqualify_reason_id')->nullable()->constrained('master_data_options')->restrictOnDelete();
@@ -52,7 +52,7 @@ return new class extends Migration
             $table->foreignId('to_stage_id')->constrained('master_data_options')->restrictOnDelete();
             $table->foreignId('changed_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->text('note')->nullable();
-            $table->timestamp('created_at')->index();
+            $table->dateTime('created_at')->index();
         });
 
         Schema::create('lead_assignments', function (Blueprint $table) {
@@ -62,7 +62,7 @@ return new class extends Migration
             $table->foreignId('to_user_id')->nullable()->constrained('users')->restrictOnDelete();
             $table->foreignId('assigned_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->string('rule', 30);
-            $table->timestamp('created_at')->index();
+            $table->dateTime('created_at')->index();
         });
 
         // Basic for now: units, applicants, payments and loans are added in Milestone 3.

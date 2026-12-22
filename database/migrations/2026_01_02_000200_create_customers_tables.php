@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('primary_phone', 20)->unique(); // E.164; one customer per number, for good
             $table->string('email')->nullable()->index();
             $table->foreignId('owner_id')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('do_not_contact_at')->nullable();
+            $table->dateTime('do_not_contact_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });

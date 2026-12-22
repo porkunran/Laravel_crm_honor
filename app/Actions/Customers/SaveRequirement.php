@@ -28,8 +28,8 @@ class SaveRequirement
             $requirement ??= new CustomerRequirement(['customer_id' => $customer->id]);
             $requirement->fill(array_intersect_key($data, array_flip(self::FIELDS)));
 
-            // A booking met the old need. Changed, it is a new one.
-            if ($requirement->fulfilled_by_booking_id && $requirement->isDirty()) {
+            // They bought, so the old need was met. Changed, it is a new one.
+            if (! $isNew && ! $requirement->is_active && $requirement->isDirty()) {
                 $requirement->fill(['is_active' => true, 'fulfilled_by_booking_id' => null]);
             }
 

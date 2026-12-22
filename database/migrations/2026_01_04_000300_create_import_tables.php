@@ -19,9 +19,9 @@ return new class extends Migration
             $table->string('duplicates', 20);
             $table->boolean('starts_timer')->default(false); // new enquiries: treated like leads that just came in
             $table->string('problem', 500)->nullable();
-            $table->timestamp('started_at')->nullable();
-            $table->timestamp('finished_at')->nullable();
-            $table->timestamp('undone_at')->nullable();
+            $table->dateTime('started_at')->nullable();
+            $table->dateTime('finished_at')->nullable();
+            $table->dateTime('undone_at')->nullable();
             $table->foreignId('undone_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamps();
             $table->softDeletes();

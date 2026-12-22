@@ -10,6 +10,7 @@ use App\Enums\SystemStage;
 use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** Turning this on closes the customer's open leads as Lost, "Opted out", because an open lead always needs a next action. */
 class SetDoNotContact
@@ -23,6 +24,10 @@ class SetDoNotContact
 
             if (($customer->do_not_contact_at !== null) === $on) {
                 return;
+            }
+
+            if ($customer->erased_at) {
+                throw ValidationException::withMessages(['customer' => 'This customer was erased. If they enquire again, they are added as a new customer.']);
             }
 
             $customer->update(['do_not_contact_at' => $on ? now() : null]);

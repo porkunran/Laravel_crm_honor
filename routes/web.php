@@ -35,9 +35,11 @@ use App\Livewire\Reports\Growth;
 use App\Livewire\Reports\Records;
 use App\Livewire\Reports\WinLoss;
 use App\Livewire\Settings\AuditLog;
+use App\Livewire\Settings\CustomFields;
 use App\Livewire\Settings\General;
 use App\Livewire\Settings\Lists;
 use App\Livewire\Settings\Locations;
+use App\Livewire\Settings\Sources;
 use App\Livewire\Visits\Index as VisitIndex;
 use Illuminate\Support\Facades\Route;
 
@@ -51,21 +53,21 @@ Route::middleware(['auth', 'ready'])->group(function () {
     Route::get('/imports', ImportIndex::class)->name('imports');
     Route::get('/imports/template/{kind}', ImportTemplateController::class)->name('imports.template');
     Route::get('/imports/{import}', ImportShow::class)->whereNumber('import')->name('imports.show');
-    Route::get('/imports/{import}/errors', ImportErrorsController::class)->whereNumber('import')->name('imports.errors');
+    Route::get('/imports/{import}/errors', ImportErrorsController::class)->whereNumber('import')->middleware('throttle:exports')->name('imports.errors');
     Route::get('/customers', CustomerIndex::class)->name('customers.index');
     Route::get('/customers/{customer}', CustomerShow::class)->whereNumber('customer')->name('customers.show');
     Route::get('/pipeline', Board::class)->name('pipeline');
     Route::get('/follow-ups', FollowUpIndex::class)->name('follow-ups');
     Route::get('/matches', MatchIndex::class)->name('matches');
     Route::get('/visits', VisitIndex::class)->name('visits');
-    Route::get('/visits/export', VisitExportController::class)->name('visits.export');
+    Route::get('/visits/export', VisitExportController::class)->middleware('throttle:exports')->name('visits.export');
     Route::get('/projects', ProjectIndex::class)->name('projects');
     Route::get('/projects/new', ProjectSetup::class)->name('projects.create');
     Route::get('/projects/{project}', ProjectShow::class)->whereNumber('project')->name('projects.show');
     Route::get('/projects/{project}/setup', ProjectSetup::class)->whereNumber('project')->name('projects.setup');
     Route::get('/projects/{project}/media/{media}', ProjectMediaController::class)->scopeBindings()->name('projects.media');
     Route::get('/projects/{project}/units/template', UnitTemplateController::class)->name('projects.units.template');
-    Route::get('/bookings/{booking}/documents/{document}', BookingDocumentController::class)->scopeBindings()->name('bookings.document');
+    Route::get('/bookings/{booking}/documents/{document}', BookingDocumentController::class)->scopeBindings()->middleware('throttle:exports')->name('bookings.document');
     Route::get('/bookings', BookingIndex::class)->name('bookings.index');
     Route::get('/bookings/{booking}', BookingShow::class)->whereNumber('booking')->name('bookings.show');
 
@@ -77,7 +79,7 @@ Route::middleware(['auth', 'ready'])->group(function () {
     Route::get('/reports/win-loss', WinLoss::class)->name('reports.win-loss');
     Route::get('/reports/marketing', MarketingIndex::class)->name('reports.marketing');
     Route::get('/reports/records', Records::class)->name('reports.records');
-    Route::get('/reports/records/export', ReportExportController::class)->name('reports.export');
+    Route::get('/reports/records/export', ReportExportController::class)->middleware('throttle:exports')->name('reports.export');
 
     Route::get('/people', People::class)->name('people');
     Route::get('/teams', Teams::class)->name('teams');
@@ -85,6 +87,8 @@ Route::middleware(['auth', 'ready'])->group(function () {
     Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('/', General::class)->name('general');
         Route::get('/lists/{group:key?}', Lists::class)->name('lists');
+        Route::get('/sources', Sources::class)->name('sources');
+        Route::get('/fields', CustomFields::class)->name('fields');
         Route::get('/locations', Locations::class)->name('locations');
         Route::get('/integrations', IntegrationIndex::class)->name('integrations');
         Route::get('/audit', AuditLog::class)->name('audit');

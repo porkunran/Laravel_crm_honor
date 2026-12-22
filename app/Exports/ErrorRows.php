@@ -17,7 +17,7 @@ class ErrorRows implements Export, WithMultipleSheets
     /** @return list<TextSheet> */
     public function sheets(): array
     {
-        $rows = $this->import->rows()->whereIn('status', [ImportRowStatus::Error, ImportRowStatus::Failed])->orderBy('id')->get()->groupBy('sheet');
+        $rows = $this->import->rows()->whereIn('status', [ImportRowStatus::Error, ImportRowStatus::Failed])->orderBy('row_number')->get()->groupBy('sheet');
         $sheets = [];
 
         foreach (ImportColumns::sheets($this->import->kind) as $key => $sheet) {

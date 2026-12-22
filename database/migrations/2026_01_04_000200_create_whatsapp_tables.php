@@ -14,8 +14,8 @@ return new class extends Migration
             $table->string('channel', 20);
             $table->string('source', 150); // where they agreed: a form, a chat, or a person who asked
             $table->foreignId('recorded_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('given_at');
-            $table->timestamp('withdrawn_at')->nullable();
+            $table->dateTime('given_at');
+            $table->dateTime('withdrawn_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 

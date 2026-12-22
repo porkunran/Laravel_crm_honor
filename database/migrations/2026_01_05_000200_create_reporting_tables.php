@@ -58,7 +58,7 @@ return new class extends Migration
         // Which days are in daily_metrics; a quiet day has no rows there.
         Schema::create('metric_days', function (Blueprint $table) {
             $table->date('date')->primary();
-            $table->timestamp('rebuilt_at');
+            $table->dateTime('rebuilt_at');
         });
 
         // One row per report email round, so a restart never sends it twice.
@@ -67,7 +67,7 @@ return new class extends Migration
             $table->string('kind', 20);
             $table->date('due_on');
             $table->unsignedSmallInteger('recipients')->default(0);
-            $table->timestamp('sent_at');
+            $table->dateTime('sent_at');
 
             $table->unique(['kind', 'due_on']);
         });

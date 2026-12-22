@@ -2,6 +2,7 @@
 
 namespace App\Queries;
 
+use App\Enums\CustomFieldEntity;
 use App\Enums\SystemStage;
 use App\Models\Customer;
 use App\Models\Lead;
@@ -13,24 +14,34 @@ final class CustomerListQuery
 {
     public const CHIPS = ['all' => 'All', 'open' => 'Has open lead', 'lost' => 'Lost', 'future' => 'Future prospect'];
 
-    /** @return Builder<Customer> */
-    public function get(User $viewer, string $chip = 'all', string $search = '', string $owner = ''): Builder
+    /**
+     * @param  array<string, string>  $custom  by the form name of a custom field
+     * @return Builder<Customer>
+     */
+    public function get(User $viewer, string $chip = 'all', string $search = '', string $owner = '', array $custom = []): Builder
     {
-        return $this->filtered($viewer, $chip, $search, $owner)
+        return $this->filtered($viewer, $chip, $search, $owner, $custom)
             ->with(['owner', 'leads' => fn ($query) => $query->with(['stage', 'callStatus', 'project', 'source', 'partnerClaims', 'requirement'])->latest('id')])
             ->orderBy('name')->orderBy('id');
     }
 
-    /** @return array<string, int> how many customers each chip would show */
-    public function counts(User $viewer, string $search = '', string $owner = ''): array
+    /**
+     * @param  array<string, string>  $custom
+     * @return array<string, int> how many customers each chip would show
+     */
+    public function counts(User $viewer, string $search = '', string $owner = '', array $custom = []): array
     {
-        return collect(self::CHIPS)->map(fn (string $label, string $chip) => $this->filtered($viewer, $chip, $search, $owner)->count())->all();
+        return collect(self::CHIPS)->map(fn (string $label, string $chip) => $this->filtered($viewer, $chip, $search, $owner, $custom)->count())->all();
     }
 
-    /** @return Builder<Customer> */
-    private function filtered(User $viewer, string $chip, string $search, string $owner): Builder
+    /**
+     * @param  array<string, string>  $custom
+     * @return Builder<Customer>
+     */
+    private function filtered(User $viewer, string $chip, string $search, string $owner, array $custom): Builder
     {
-        $query = Customer::query()->visibleTo($viewer)
+        $query = Customer::query()->visibleTo($viewer)->whereNull('erased_at')
+            ->tap(fn (Builder $query) => CustomFieldFilter::apply($query, CustomFieldEntity::Customer, $custom))
             ->when(trim($search) !== '', fn (Builder $query) => $query->where(fn (Builder $query) => CustomerSearch::apply($query, $search)))
             ->when($owner !== '', fn (Builder $query) => $owner === 'none' ? $query->whereNull('owner_id') : $query->where('owner_id', (int) $owner));
 

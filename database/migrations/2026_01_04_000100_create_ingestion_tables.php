@@ -14,12 +14,12 @@ return new class extends Migration
             $table->boolean('is_enabled')->default(false);
             $table->text('credentials')->nullable(); // encrypted
             $table->json('settings')->nullable();
-            $table->timestamp('connected_at')->nullable();
+            $table->dateTime('connected_at')->nullable();
             $table->foreignId('connected_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('last_checked_at')->nullable();
-            $table->timestamp('last_event_at')->nullable();
+            $table->dateTime('last_checked_at')->nullable();
+            $table->dateTime('last_event_at')->nullable();
             $table->string('last_error', 500)->nullable();
-            $table->timestamp('last_error_at')->nullable();
+            $table->dateTime('last_error_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });
@@ -55,8 +55,8 @@ return new class extends Migration
             $table->unsignedTinyInteger('attempts')->default(0);
             $table->foreignId('lead_id')->nullable()->constrained()->restrictOnDelete();
             $table->foreignId('resolved_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('received_at');
-            $table->timestamp('processed_at')->nullable();
+            $table->dateTime('received_at');
+            $table->dateTime('processed_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 

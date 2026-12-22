@@ -17,15 +17,15 @@ return new class extends Migration
             $table->foreignId('previous_id')->nullable()->constrained('follow_ups')->restrictOnDelete();
             $table->string('type', 30);
             $table->string('title', 150);
-            $table->timestamp('due_at');
+            $table->dateTime('due_at');
             $table->string('status', 20)->default('open');
             $table->unsignedSmallInteger('move_count')->default(0);
-            $table->timestamp('closed_at')->nullable();
+            $table->dateTime('closed_at')->nullable();
             $table->foreignId('closed_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->text('outcome')->nullable();
-            $table->timestamp('reminded_at')->nullable();
-            $table->timestamp('overdue_alerted_at')->nullable();
-            $table->timestamp('overdue_escalated_at')->nullable();
+            $table->dateTime('reminded_at')->nullable();
+            $table->dateTime('overdue_alerted_at')->nullable();
+            $table->dateTime('overdue_escalated_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 
@@ -49,7 +49,7 @@ return new class extends Migration
             $table->string('chip', 100)->nullable();
             $table->text('body')->nullable();
             $table->json('meta')->nullable();
-            $table->timestamp('occurred_at');
+            $table->dateTime('occurred_at');
 
             $table->index(['customer_id', 'occurred_at']);
             $table->index(['lead_id', 'occurred_at']);
@@ -60,7 +60,7 @@ return new class extends Migration
             $table->string('type');
             $table->morphs('notifiable');
             $table->json('data');
-            $table->timestamp('read_at')->nullable();
+            $table->dateTime('read_at')->nullable();
             $table->timestamps();
 
             $table->index(['notifiable_id', 'read_at', 'created_at']);

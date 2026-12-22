@@ -10,11 +10,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /** The papers a booking must have by now. The agreement and the loan letter count once they exist. */
-final readonly class RequiredDocuments
+final class RequiredDocuments
 {
     private const ALWAYS = ['document_type.pan', 'document_type.aadhaar', 'document_type.booking_form'];
 
-    public function __construct(private MasterData $masterData) {}
+    /** @var Collection<int, MasterDataOption>|null asked for once, also for a whole list of bookings */
+    private ?Collection $types = null;
+
+    public function __construct(private readonly MasterData $masterData) {}
 
     /** @return Collection<int, MasterDataOption> needs the documents and loan relations */
     public function missing(Booking $booking): Collection
@@ -63,6 +66,6 @@ final readonly class RequiredDocuments
     /** @return Collection<int, MasterDataOption> */
     private function types(): Collection
     {
-        return $this->masterData->choices('document_type')->toBase();
+        return $this->types ??= $this->masterData->choices('document_type')->toBase();
     }
 }

@@ -1,6 +1,6 @@
 @props(['title' => null])
 @php
-    use App\Models\{AuditEntry, Booking, ChannelPartner, Customer, Import, Integration, Lead, MasterDataOption, Project, ProjectMatch, Setting, SiteVisit, Team, User};
+    use App\Models\{AuditEntry, Booking, ChannelPartner, Customer, CustomFieldDefinition, Import, Integration, Lead, LeadSource, MasterDataOption, Project, ProjectMatch, Setting, SiteVisit, Team, User};
 
     // Only screens that exist are listed; later milestones add theirs here.
     $user = auth()->user();
@@ -21,6 +21,8 @@
         ['People', 'people', 'users', 'people', $user->can('viewAny', User::class)],
         ['Teams', 'teams', 'team', 'teams', $user->can('viewAny', Team::class)],
         ['Lists', 'settings.lists', 'palette', 'settings.lists', $user->can('viewAny', MasterDataOption::class)],
+        ['Lead sources', 'settings.sources', 'megaphone', 'settings.sources', $user->can('create', LeadSource::class)],
+        ['Custom fields', 'settings.fields', 'edit', 'settings.fields', $user->can('viewAny', CustomFieldDefinition::class)],
         ['Locations', 'settings.locations', 'map-pin', 'settings.locations', $user->can('viewAny', MasterDataOption::class)],
         ['Integrations', 'settings.integrations', 'mail', 'settings.integrations', $user->can('viewAny', Integration::class)],
         ['Settings', 'settings.general', 'settings', 'settings.general', $settings],

@@ -17,7 +17,7 @@ class ImportPolicy
 
     public function create(User $actor, ImportKind $kind = ImportKind::Leads): bool
     {
-        return $actor->can(($kind === ImportKind::Leads ? PermissionName::ImportLeads : PermissionName::ManageProjects)->value);
+        return $actor->can(($kind->isLeads() ? PermissionName::ImportLeads : PermissionName::ManageProjects)->value);
     }
 
     public function view(User $actor, Import $import): bool

@@ -54,7 +54,7 @@ class Index extends Component
 
         return view('livewire.imports.index', [
             'current' => $this->kind(),
-            'kinds' => collect(ImportKind::cases())->filter(fn (ImportKind $kind) => $actor->can('create', [Import::class, $kind]))->mapWithKeys(fn (ImportKind $kind) => [$kind->value => $kind->label()])->all(),
+            'kinds' => collect(ImportKind::cases())->filter(fn (ImportKind $kind) => $actor->can('create', [Import::class, $kind]))->mapWithKeys(fn (ImportKind $kind) => [$kind->value => $kind])->all(),
             'imports' => Import::query()->with('user')->when($actor->cannot(PermissionName::ManageUsers->value), fn ($query) => $query->where('user_id', $actor->id))
                 ->withCount(['rows', 'rows as done_count' => fn ($query) => $query->whereIn('status', ['imported', 'updated']), 'rows as error_count' => fn ($query) => $query->whereIn('status', ['error', 'failed'])])
                 ->latest('id')->paginate(10),

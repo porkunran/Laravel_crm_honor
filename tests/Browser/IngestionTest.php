@@ -113,3 +113,28 @@ test('a manager fixes and imports a file on a phone', function () {
         ->click('button:has-text("Import 1 row")')->assertSee('Import finished')->assertNoSmoke()->assertScript(NO_SIDEWAYS_SCROLL, true);
     expect(Lead::count())->toBe(1);
 });
+
+test('old leads are matched, checked and imported, on every screen size', function (int $width, string $theme) {
+    Storage::fake();
+    $admin = admin();
+    $admin->update(['theme' => Theme::from($theme)]);
+    $this->actingAs($admin);
+    $rows = [['Name', 'Mobile', 'Created On', 'Lead Status', 'Source', 'Lead Owner', 'Reason', 'Remarks'],
+        ['Nisha Prakash', '9840011111', '05/03/2025', 'Hot', 'Walk-in', 'Somebody Who Left Long Ago', '', 'Wants east facing'], ['Arun', '9840011112', '2025-04-06', 'Closed after many calls without any answer', 'Walk-in', '', 'Moved to another city for work', ''],
+        ['Divya', '9840011113', '07/05/2025', 'Booked', 'Old hoarding', '', '', ''], ['Prem', '98400', '07/05/2025', 'RNR 2', 'Walk-in', '', '', '']];
+    $import = app(StartImport::class)->handle(ImportKind::History, workbook(['Export' => $rows]), $admin);
+    $shot = "{$width}-{$theme}";
+
+    visit('/imports?kind=history')->resize($width, 900)->assertSee('Your export from the old CRM works as it is')->assertScript(NO_SIDEWAYS_SCROLL, true)->assertNoSmoke()->screenshot(filename: "history-upload-{$shot}");
+    $page = visit("/imports/{$import->id}")->resize($width, 900)->click('button:has-text("Next: match old names")')->assertSee('Say what each name of your old CRM is here')->assertScript(NO_SIDEWAYS_SCROLL, true)
+        ->click('button:has-text("Next: check the rows")')->assertSee('Choose what this is here')->wait(0.3)->screenshot(filename: "history-names-{$shot}");
+
+    // Statuses with one row each stay in the order of the file.
+    $page->select('[name="choices.status.1.stage"]', (string) option('stage.lost')->id)->assertSee('Reason, if the row has none')->select('[name="choices.status.1.reason"]', (string) option('lost_reason.not_responding')->id)
+        ->select('[name="choices.lost_reason.0.to"]', (string) option('lost_reason.location')->id)->select('[name="choices.owner.0.to"]', '0')->select('[name="choices.source.0.to"]', (string) source()->id)
+        ->click('button:has-text("Next: check the rows")')->assertSee('1 row needs fixing')->assertSee('Review old open leads by')->assertScript(NO_SIDEWAYS_SCROLL, true)->screenshot(filename: "history-preview-{$shot}")
+        ->click('button:has-text("Import 3 rows")')->assertSee('Import finished')->assertScript(NO_SIDEWAYS_SCROLL, true)->assertNoSmoke();
+    expect(Lead::count())->toBe(3);
+
+    visit('/leads/'.Lead::whereNull('closed_at')->sole()->id)->resize($width, 900)->assertSee('Review old lead')->assertNoSmoke()->assertScript(NO_SIDEWAYS_SCROLL, true)->screenshot(filename: "history-lead-{$shot}");
+})->with([375, 1440])->with(['light', 'dark']);

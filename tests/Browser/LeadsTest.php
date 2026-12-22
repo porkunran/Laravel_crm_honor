@@ -83,6 +83,8 @@ test('a follow-up is moved and search opens with the keyboard', function () {
     $priya = executive();
     $this->actingAs($priya);
     $lead = Lead::factory()->ownedBy($priya)->create();
+    // Due today, also when the test runs late in the evening.
+    $lead->nextFollowUp->update(['due_at' => now()->endOfDay()->startOfMinute()]);
     $name = $lead->customer->name;
 
     $page = visit('/follow-ups')->resize(1440, 900)->click("[aria-label=\"Move follow-up with {$name}\"]")->click(TOMORROW)->press('Move')->assertSee('Nothing more today');

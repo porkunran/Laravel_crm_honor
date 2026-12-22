@@ -1,12 +1,22 @@
 <div class="flex flex-col gap-5">
     <x-layout.page-header title="Import from Excel" description="Nothing is added until you have checked the preview" />
-    <x-crm.import-steps :step="1" />
+    <x-crm.import-steps :step="1" :history="$current === \App\Enums\ImportKind::History" />
 
     <x-ui.card>
         <form wire:submit="upload" novalidate class="flex flex-col gap-4">
-            @if (count($kinds) > 1)<x-ui.segments label="What to import" name="kind" :options="$kinds" wire:model.live="kind" class="max-w-md" />@endif
+            @if (count($kinds) > 1)
+                <fieldset class="grid gap-2.5 md:grid-cols-3">
+                    <legend class="mb-1.5 text-[13px] font-semibold">What to import</legend>
+                    @foreach ($kinds as $value => $kind)
+                        <label class="flex cursor-pointer items-start gap-3 rounded-control border border-line p-3.5 has-checked:border-brand has-checked:bg-brand-soft">
+                            <input type="radio" name="kind" value="{{ $value }}" wire:model.live="kind" class="mt-0.5 size-5 shrink-0 accent-brand">
+                            <span class="text-sm"><b class="block">{{ $kind->label() }}</b><span class="text-xs text-muted">{{ $kind->description() }}</span></span>
+                        </label>
+                    @endforeach
+                </fieldset>
+            @endif
             <div class="flex flex-wrap items-center gap-3 rounded-control bg-sunken p-3.5">
-                <p class="min-w-48 flex-1 text-sm">@if ($current === \App\Enums\ImportKind::Leads)<b>Start from the template.</b> It has the columns and lists the CRM knows. Your own file works too: only name, mobile and source are needed.@else<b>Start from the template.</b> It has three sheets: Projects, Unit types and Units. Sheets you don't need can stay empty.@endif</p>
+                <p class="min-w-48 flex-1 text-sm">@if ($current === \App\Enums\ImportKind::Leads)<b>Start from the template.</b> It has the columns and lists the CRM knows. Your own file works too: only name, mobile and source are needed.@elseif ($current === \App\Enums\ImportKind::History)<b>Your export from the old CRM works as it is.</b> It needs name, mobile, enquiry date, status and source. You match its columns and status names in the next steps.@else<b>Start from the template.</b> It has three sheets: Projects, Unit types and Units. Sheets you don't need can stay empty.@endif</p>
                 <x-ui.button size="sm" variant="secondary" icon="download" :href="route('imports.template', $current)">Download template</x-ui.button>
             </div>
             <x-ui.file label="Excel file" name="file" required accept=".xlsx,.csv" hint=".xlsx or .csv, up to 5,000 rows and 10 MB" :chosen="$file ? 1 : 0" wire:model="file" />

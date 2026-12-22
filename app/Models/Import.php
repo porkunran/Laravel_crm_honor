@@ -22,8 +22,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $path
  * @property ImportStatus $status
  * @property array<string, array<string, int|null>>|null $mapping
+ * @property array<string, array<int|string, mixed>>|null $old_names
  * @property DuplicateChoice $duplicates
  * @property bool $starts_timer
+ * @property CarbonImmutable|null $review_on
  * @property string|null $problem
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable|null $started_at
@@ -31,7 +33,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable|null $undone_at
  * @property-read User $user
  */
-#[Fillable(['user_id', 'kind', 'original_name', 'path', 'status', 'mapping', 'duplicates', 'starts_timer', 'problem', 'started_at', 'finished_at', 'undone_at', 'undone_by'])]
+#[Fillable(['user_id', 'kind', 'original_name', 'path', 'status', 'mapping', 'old_names', 'duplicates', 'starts_timer', 'review_on', 'problem', 'started_at', 'finished_at', 'undone_at', 'undone_by'])]
 class Import extends Model
 {
     use SoftDeletes;
@@ -42,6 +44,8 @@ class Import extends Model
             'kind' => ImportKind::class,
             'status' => ImportStatus::class,
             'mapping' => 'array',
+            'old_names' => 'array',
+            'review_on' => 'immutable_date',
             'duplicates' => DuplicateChoice::class,
             'starts_timer' => 'boolean',
             'created_at' => 'immutable_datetime',

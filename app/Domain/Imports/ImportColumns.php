@@ -28,6 +28,27 @@ final class ImportColumns
                     'note' => self::column('Note', false, 'Notes', 'Remarks', 'Comments', 'Message'),
                 ]],
             ],
+            ImportKind::History => [
+                'leads' => ['title' => 'Leads', 'columns' => [
+                    'name' => self::column('Name', true, 'Customer', 'Customer name', 'Full name', 'Client name', 'Lead name'),
+                    'mobile' => self::column('Mobile', true, 'Mobile number', 'Mobile no', 'Phone', 'Phone number', 'Phone no', 'Contact', 'Contact number', 'Contact no'),
+                    'enquired_on' => self::column('Enquiry date', true, 'Created', 'Created on', 'Created at', 'Created date', 'Created time', 'Lead date', 'Date', 'Enquired on', 'Received on', 'Received date', 'Date added'),
+                    'status' => self::column('Status', true, 'Lead status', 'Stage', 'Lead stage', 'Current status', 'Disposition'),
+                    'source' => self::column('Source', true, 'Lead source', 'Came from'),
+                    'owner' => self::column('Assigned to', false, 'Executive', 'Owner', 'Lead owner', 'Sales person', 'Assigned', 'Telecaller', 'Agent'),
+                    'last_follow_up' => self::column('Last follow-up', false, 'Last follow up date', 'Last contacted', 'Last contacted on', 'Last call', 'Last call date', 'Last activity', 'Last updated', 'Modified', 'Updated at'),
+                    'follow_up' => self::column('Next follow-up', false, 'Follow-up', 'Follow up date', 'Next follow up date', 'Callback date', 'Next call'),
+                    'closed_on' => self::column('Closed date', false, 'Closed on', 'Booking date', 'Booked on', 'Lost date', 'Lost on', 'Won date'),
+                    'lost_reason' => self::column('Lost reason', false, 'Reason', 'Reason for lost', 'Closing reason', 'Close reason', 'Rejection reason'),
+                    'email' => self::column('Email', false, 'Email ID', 'Mail', 'Email address'),
+                    'project' => self::column('Project', false, 'Project name', 'Interested in', 'Property'),
+                    'bhk' => self::column('BHK', false, 'Bedrooms', 'Flat type', 'Unit type'),
+                    'budget_min' => self::column('Budget from', false, 'Budget', 'Minimum budget', 'Min budget'),
+                    'budget_max' => self::column('Budget to', false, 'Maximum budget', 'Max budget'),
+                    'location' => self::column('Location', false, 'Locations', 'Preferred location', 'Area', 'Locality'),
+                    'note' => self::column('Notes', false, 'Note', 'Remarks', 'Comments', 'Description', 'Message'),
+                ]],
+            ],
             ImportKind::Projects => [
                 'projects' => ['title' => 'Projects', 'columns' => [
                     'name' => self::column('Project', true, 'Project name', 'Name'),

@@ -16,20 +16,20 @@ return new class extends Migration
             $table->foreignId('follow_up_id')->nullable()->constrained()->restrictOnDelete(); // the next action that stands for it
             $table->foreignId('assigned_to')->nullable()->constrained('users')->restrictOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('scheduled_at')->index();
+            $table->dateTime('scheduled_at')->index();
             $table->string('status', 20)->default('scheduled');
             $table->unsignedTinyInteger('visitors')->default(1);
             $table->string('pickup', 20)->default('own'); // own = comes on their own, cab = we send one
             $table->string('pickup_address')->nullable();
             $table->string('note', 500)->nullable();
-            $table->timestamp('confirmed_at')->nullable();
-            $table->timestamp('checked_in_at')->nullable();
+            $table->dateTime('confirmed_at')->nullable();
+            $table->dateTime('checked_in_at')->nullable();
             $table->decimal('check_in_latitude', 9, 6)->nullable();
             $table->decimal('check_in_longitude', 9, 6)->nullable();
-            $table->timestamp('closed_at')->nullable();
+            $table->dateTime('closed_at')->nullable();
             $table->string('close_note', 500)->nullable();
-            $table->timestamp('day_reminder_at')->nullable();
-            $table->timestamp('hours_reminder_at')->nullable();
+            $table->dateTime('day_reminder_at')->nullable();
+            $table->dateTime('hours_reminder_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 

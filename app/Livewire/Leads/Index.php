@@ -4,6 +4,7 @@ namespace App\Livewire\Leads;
 
 use App\Actions\Leads\SaveLeadFilter;
 use App\Domain\Support\MasterData;
+use App\Enums\CustomFieldEntity;
 use App\Enums\PermissionName;
 use App\Livewire\Concerns\WithFormFeedback;
 use App\Models\Import;
@@ -12,6 +13,8 @@ use App\Models\LeadSource;
 use App\Models\Project;
 use App\Models\SavedFilter;
 use App\Models\User;
+use App\Queries\CustomFieldAnswers;
+use App\Queries\CustomFieldFilter;
 use App\Queries\LeadListQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -51,6 +54,10 @@ class Index extends Component
 
     #[Url(except: '')]
     public string $priority = '';
+
+    /** @var array<string, string|null> filters on custom fields, by form name */
+    #[Url(as: 'f', except: [])]
+    public array $custom = [];
 
     public bool $filtersOpen = false;
 
@@ -121,7 +128,7 @@ class Index extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(...LeadListQuery::FILTERS);
+        $this->reset('custom', ...LeadListQuery::FILTERS);
         $this->startOver();
     }
 
@@ -147,6 +154,8 @@ class Index extends Component
         foreach (array_intersect_key($filter->filters, array_flip([...LeadListQuery::FILTERS, 'show'])) as $name => $value) {
             $this->{$name} = (string) $value;
         }
+
+        $this->custom = CustomFieldFilter::only($filter->filters);
     }
 
     public function deleteFilter(int $id): void
@@ -157,7 +166,7 @@ class Index extends Component
         $this->notify('Saved filter removed');
     }
 
-    public function render(LeadListQuery $leads, MasterData $masterData): View
+    public function render(LeadListQuery $leads, MasterData $masterData, CustomFieldAnswers $answers): View
     {
         $user = $this->user();
         $isManager = $user->can(PermissionName::ViewTeam->value);
@@ -170,6 +179,7 @@ class Index extends Component
             'activeFilters' => count(array_filter($this->filters())),
             'savedFilters' => SavedFilter::query()->where('user_id', $user->id)->orderBy('name')->get(),
             'isManager' => $isManager,
+            'customFields' => $answers->fields(CustomFieldEntity::Lead),
             'arrived' => $leads->arrivedSince($user, $this->seenId),
             'mayImport' => $user->can('create', Import::class),
             'options' => [
@@ -185,7 +195,7 @@ class Index extends Component
     /** @return array<string, string> */
     private function filters(): array
     {
-        return array_map(strval(...), $this->only(LeadListQuery::FILTERS));
+        return array_map(strval(...), $this->only(LeadListQuery::FILTERS)) + CustomFieldFilter::only($this->custom);
     }
 
     private function user(): User

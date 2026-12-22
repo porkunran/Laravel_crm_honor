@@ -18,7 +18,12 @@
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
+/release.zip
+/deploy/*.sql.gz*
 /storage/*.key
+/storage/backups
+/storage/app-before-*
+/storage/framework/last-backup
 /storage/pail
 /vendor
 _ide_helper.php

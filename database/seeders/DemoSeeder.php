@@ -26,6 +26,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 use RuntimeException;
 
 /**
@@ -44,6 +46,8 @@ class DemoSeeder extends Seeder
 
     private MasterData $masterData;
 
+    private Randomizer $random;
+
     public function run(MasterData $masterData, int $leads = 240, int $days = 120): void
     {
         if (app()->isProduction()) {
@@ -51,7 +55,8 @@ class DemoSeeder extends Seeder
         }
 
         $this->masterData = $masterData;
-        mt_srand(2027);
+        // Its own generator: Faker draws from mt_rand too, and would change these numbers.
+        $this->random = new Randomizer(new Mt19937(2027));
 
         DB::transaction(function () use ($leads, $days) {
             [$people, $projects, $campaigns] = [$this->people(), $this->projects(), $this->campaigns()];
@@ -59,7 +64,7 @@ class DemoSeeder extends Seeder
             $places = Locality::query()->whereNotNull('parent_id')->orderBy('id')->limit(6)->pluck('id')->all();
 
             for ($number = 1; $number <= $leads; $number++) {
-                $at = CarbonImmutable::today()->subDays(intdiv(($leads - $number) * $days, $leads))->setTime(mt_rand(9, 18), mt_rand(0, 59));
+                $at = CarbonImmutable::today()->subDays(intdiv(($leads - $number) * $days, $leads))->setTime($this->random->getInt(9, 18), $this->random->getInt(0, 59));
 
                 if ($at->lt(now()->subMinutes(5))) {
                     $this->lead($number, $at, $this->pick($people), $this->pick($projects), $this->pick($sources), $campaigns, $places);
@@ -87,7 +92,7 @@ class DemoSeeder extends Seeder
         $reached = $isOld ? max(1, $reached) : min($reached, 5);
         $end = $reached === 6 ? 'won' : ($isOld && $number % 9 ? ($number % 13 === 0 ? 'disqualified' : 'lost') : null);
         $firstContact = $reached >= 1 ? $at->addMinutes($this->pick([4, 9, 12, 14, 40, 95, 300])) : null;
-        $closedAt = $end ? $at->addDays(mt_rand(5, 20))->min(now()->subMinute()) : null;
+        $closedAt = $end ? $at->addDays($this->random->getInt(5, 20))->min(now()->subMinute()) : null;
         $stageKey = $end ? "stage.{$end}" : self::PATH[$reached];
 
         $lead = $this->old(new Lead([
@@ -101,12 +106,12 @@ class DemoSeeder extends Seeder
             $this->old(new LeadStatusChange(['lead_id' => $lead->id, 'from_stage_id' => $step ? $this->option(self::PATH[$step - 1]) : null, 'to_stage_id' => $this->option($key), 'changed_by' => $owner->id]), $at->addHours($step));
         }
 
-        for ($round = 1; $round <= mt_rand(1, 6) && $reached >= 1; $round++) {
+        for ($round = 1; $round <= $this->random->getInt(1, 6) && $reached >= 1; $round++) {
             $this->followUp($lead, $at->addDays($round), FollowUpStatus::Done);
         }
 
         if (! $end) {
-            $this->followUp($lead, CarbonImmutable::today()->addDays(mt_rand(-2, 4))->setTime(mt_rand(9, 19), 0), FollowUpStatus::Open);
+            $this->followUp($lead, CarbonImmutable::today()->addDays($this->random->getInt(-2, 4))->setTime($this->random->getInt(9, 19), 0), FollowUpStatus::Open);
         }
 
         if ($reached >= 4) {
@@ -142,7 +147,7 @@ class DemoSeeder extends Seeder
         $unit = $project->units()->where('status', UnitStatus::Available)->orderBy('id')->first();
         $unit?->update(['status' => $cancelled ? UnitStatus::Available : UnitStatus::Booked]);
 
-        $this->old(new Booking(['lead_id' => $lead->id, 'customer_id' => $lead->customer_id, 'project_id' => $project->id, 'unit_id' => $unit?->id, 'booked_by' => $lead->owner_id, 'unit_label' => $unit->number ?? "X{$lead->id}", 'agreement_value' => 4_000_000 + 100_000 * mt_rand(0, 20),
+        $this->old(new Booking(['lead_id' => $lead->id, 'customer_id' => $lead->customer_id, 'project_id' => $project->id, 'unit_id' => $unit?->id, 'booked_by' => $lead->owner_id, 'unit_label' => $unit->number ?? "X{$lead->id}", 'agreement_value' => 4_000_000 + 100_000 * $this->random->getInt(0, 20),
             'booking_amount' => 200_000, 'booked_on' => $on->toDateString(), 'cancelled_at' => $cancelled ? $on->addDays(2)->min(now()) : null, 'cancel_reason' => $cancelled ? 'Loan refused' : null]), $on);
     }
 
@@ -182,7 +187,7 @@ class DemoSeeder extends Seeder
             $source === 'facebook_ad' && $campaigns[$campaign->source_id] = $campaign;
 
             for ($back = 0; $back <= 4; $back++) {
-                $campaign->spend()->create(['month' => today()->startOfMonth()->subMonths($back), 'amount' => 10_000 * mt_rand(2, 6)]);
+                $campaign->spend()->create(['month' => today()->startOfMonth()->subMonths($back), 'amount' => 10_000 * $this->random->getInt(2, 6)]);
             }
         }
 
@@ -217,6 +222,6 @@ class DemoSeeder extends Seeder
      */
     private function pick(array $from): mixed
     {
-        return $from[mt_rand(0, count($from) - 1)];
+        return $from[$this->random->getInt(0, count($from) - 1)];
     }
 }

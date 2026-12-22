@@ -5,12 +5,12 @@ namespace App\Actions\Matches;
 use App\Domain\Leads\ManagerResolver;
 use App\Enums\AlertKind;
 use App\Enums\MatchStatus;
+use App\Models\Customer;
 use App\Models\Project;
 use App\Models\ProjectMatch;
 use App\Models\User;
 use App\Notifications\LeadAlert;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,17 +32,23 @@ class SendMatchAlerts
         $this->noReply();
     }
 
+    /** Counted and stamped in the database: after a big import there can be a hundred thousand of them. */
     private function newMatches(): void
     {
-        ProjectMatch::query()->waiting()->whereNull('notified_at')->with(['customer.owner', 'project'])->get()
-            ->groupBy(fn (ProjectMatch $match) => "{$match->project_id}:{$match->customer->owner_id}")
-            ->filter(fn (Collection $matches) => $matches->max('updated_at')->lt(now()->subSeconds(self::SETTLE_SECONDS)) || $matches->min('updated_at')->lt(now()->subMinutes(self::LONGEST_WAIT_MINUTES)))
-            ->each(function (Collection $matches) {
-                DB::transaction(function () use ($matches) {
-                    ProjectMatch::query()->whereKey($matches->modelKeys())->update(['notified_at' => now()]);
-                    $this->recipient($matches->first())?->notify($this->alert($matches->first()->project, $matches));
-                });
+        $groups = ProjectMatch::query()->waiting()->whereNull('notified_at')->join('customers', 'customers.id', '=', 'customer_project_matches.customer_id')->toBase()
+            ->groupBy('customer_project_matches.project_id', 'customers.owner_id')
+            ->havingRaw('max(customer_project_matches.updated_at) < ? or min(customer_project_matches.updated_at) < ?', [now()->subSeconds(self::SETTLE_SECONDS), now()->subMinutes(self::LONGEST_WAIT_MINUTES)])
+            ->get(['customer_project_matches.project_id', 'customers.owner_id']);
+
+        foreach ($groups as $group) {
+            DB::transaction(function () use ($group) {
+                $now = now()->startOfSecond();
+                $matches = ProjectMatch::query()->where('project_id', $group->project_id)->whereIn('customer_id', Customer::withTrashed()->where('owner_id', $group->owner_id)->select('id'));
+                $matches->clone()->waiting()->whereNull('notified_at')->update(['notified_at' => $now]);
+
+                $this->recipient($group->owner_id ? User::withTrashed()->find($group->owner_id) : null)?->notify($this->alert(Project::withTrashed()->findOrFail($group->project_id), $matches->where('notified_at', $now)));
             });
+        }
     }
 
     private function noReply(): void
@@ -52,28 +58,28 @@ class SendMatchAlerts
             ->each(function (ProjectMatch $match) {
                 DB::transaction(function () use ($match) {
                     $match->together()->where('status', MatchStatus::Contacted)->update(['reminded_at' => now()]);
-                    $this->recipient($match)?->notify(new LeadAlert(AlertKind::MatchNoReply, "No reply yet: {$match->customer->name}", "You sent them {$match->project->name} on {$match->contacted_at?->format('d/m/Y')}. Call them, or make a lead if they are interested.", route('matches', ['show' => 'check'], absolute: false)));
+                    $this->recipient($match->customer->owner)?->notify(new LeadAlert(AlertKind::MatchNoReply, "No reply yet: {$match->customer->name}", "You sent them {$match->project->name} on {$match->contacted_at?->format('d/m/Y')}. Call them, or make a lead if they are interested.", route('matches', ['show' => 'check'], absolute: false)));
                 });
             });
     }
 
     /** The customer's owner; their manager when they no longer use the CRM; nobody when the customer has no owner (managers see it in the inbox). */
-    private function recipient(ProjectMatch $match): ?User
+    private function recipient(?User $owner): ?User
     {
-        $owner = $match->customer->owner;
-
         return $owner === null || $owner->is_active ? $owner : $this->managers->for($owner);
     }
 
-    /** @param  Collection<int, ProjectMatch>  $matches */
-    private function alert(Project $project, Collection $matches): LeadAlert
+    /** @param  Builder<ProjectMatch>  $matches */
+    private function alert(Project $project, Builder $matches): LeadAlert
     {
-        $names = $matches->sortByDesc('score')->map(fn (ProjectMatch $match) => $match->customer->name)->unique()->values();
-        $more = $names->count() - 3;
+        $total = $matches->clone()->distinct()->count('customer_id');
+        $best = $matches->toBase()->groupBy('customer_id')->selectRaw('customer_id, max(score) as score')->orderByDesc('score')->orderBy('customer_id')->limit(3)->pluck('score', 'customer_id');
+        $names = Customer::withTrashed()->whereKey($best->keys())->pluck('name', 'id');
+        $list = $best->keys()->map(fn (int $id) => $names[$id])->implode(', ');
 
         return new LeadAlert(AlertKind::Matches,
-            $names->count() === 1 ? "{$project->name} fits {$names[0]}" : "{$project->name} fits {$names->count()} of your customers",
-            ($names->count() === 1 ? 'Best score '.$matches->max('score').' of 100' : $names->take(3)->implode(', ').($more > 0 ? " and {$more} more" : '').' · best score '.$matches->max('score')),
+            $total === 1 ? "{$project->name} fits {$list}" : "{$project->name} fits {$total} of your customers",
+            $total === 1 ? "Best score {$best->max()} of 100" : $list.($total > 3 ? ' and '.($total - 3).' more' : '')." · best score {$best->max()}",
             route('matches', ['project' => $project->id], absolute: false));
     }
 }

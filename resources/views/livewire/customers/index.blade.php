@@ -1,6 +1,8 @@
 @use(App\Domain\Support\PhoneNumber)
 <div class="flex flex-col gap-4">
-    <x-layout.page-header title="Customers" description="Everyone who ever enquired. Nobody is removed." />
+    <x-layout.page-header title="Customers" description="Everyone who ever enquired. Nobody is removed.">
+        @if ($customFields->isNotEmpty())<x-ui.button variant="secondary" icon="filter" x-on:click="$wire.filtersOpen = true">Filters @if ($activeFilters)<span class="num rounded-full bg-brand px-1.5 text-[11px] text-on-brand">{{ $activeFilters }}</span><span class="sr-only">applied</span>@endif</x-ui.button>@endif
+    </x-layout.page-header>
 
     <div @class(['grid gap-3', 'sm:grid-cols-[minmax(0,1fr)_14rem]' => $people])>
         <x-ui.input label="Search" name="search" type="search" placeholder="Name, mobile or email" autocomplete="off" wire:model.live.debounce.300ms="search" />
@@ -15,7 +17,7 @@
 
     @if ($customers->isEmpty())
         <x-ui.card as="div">
-            @if ($search !== '' || $show !== 'all' || $owner)
+            @if ($search !== '' || $show !== 'all' || $owner || $activeFilters)
                 <x-ui.empty-state title="No customers match" icon="search">Try part of the name, the last digits of the mobile, or another filter.</x-ui.empty-state>
             @else
                 <x-ui.empty-state title="No customers yet" icon="users">A customer is added with their first lead.
@@ -57,5 +59,15 @@
             @endforeach
         </x-ui.table>
         {{ $customers->links() }}
+    @endif
+
+    @if ($customFields->isNotEmpty())
+        <x-ui.slide-over title="Filters" id="customer-filters" wire:model="filtersOpen">
+            <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-5"><x-crm.custom-filters :fields="$customFields" :$custom /></div>
+            <div class="flex gap-2.5 border-t border-line p-4">
+                <x-ui.button size="lg" variant="secondary" class="flex-1" wire:click="clearFilters">Clear</x-ui.button>
+                <x-ui.button size="lg" class="flex-[2]" x-on:click="close()">Show {{ $customers->total() }} {{ $customers->total() === 1 ? 'customer' : 'customers' }}</x-ui.button>
+            </div>
+        </x-ui.slide-over>
     @endif
 </div>

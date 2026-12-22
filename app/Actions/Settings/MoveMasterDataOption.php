@@ -2,6 +2,7 @@
 
 namespace App\Actions\Settings;
 
+use App\Domain\Support\ListOrder;
 use App\Models\MasterDataOption;
 use Illuminate\Support\Facades\DB;
 
@@ -11,23 +12,9 @@ class MoveMasterDataOption
     public function handle(MasterDataOption $option, int $direction): void
     {
         DB::transaction(function () use ($option, $direction) {
-            $ids = MasterDataOption::query()->where('group_id', $option->group_id)
-                ->orderBy('sort_order')->orderBy('id')->lockForUpdate()->pluck('id')->all();
-
-            $from = array_search($option->id, $ids, true);
-            $to = $from + ($direction <=> 0);
-
-            if ($from === false || ! isset($ids[$to])) {
-                return;
+            if (ListOrder::move(MasterDataOption::query()->where('group_id', $option->group_id), $option, $direction)) {
+                activity('master_data')->performedOn($option)->event('reordered')->log("Moved {$option->label}");
             }
-
-            [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
-
-            foreach ($ids as $index => $id) {
-                MasterDataOption::query()->whereKey($id)->update(['sort_order' => $index + 1]);
-            }
-
-            activity('master_data')->performedOn($option)->event('reordered')->log("Moved {$option->label}");
         });
     }
 }

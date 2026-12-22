@@ -9,11 +9,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('customer_project_matches', function (Blueprint $table) {
-            $table->timestamp('notified_at')->nullable(); // the owner is told once, whatever happens to the score later
-            $table->timestamp('seen_at')->nullable(); // the pop-up was closed
-            $table->timestamp('snoozed_until')->nullable(); // "Remind me tomorrow"
-            $table->timestamp('remind_at')->nullable(); // no reply by then: check back
-            $table->timestamp('reminded_at')->nullable();
+            $table->dateTime('notified_at')->nullable(); // the owner is told once, whatever happens to the score later
+            $table->dateTime('seen_at')->nullable(); // the pop-up was closed
+            $table->dateTime('snoozed_until')->nullable(); // "Remind me tomorrow"
+            $table->dateTime('remind_at')->nullable(); // no reply by then: check back
+            $table->dateTime('reminded_at')->nullable();
 
             $table->index(['customer_id', 'project_id', 'status'], 'matches_customer_project_index');
             $table->index(['status', 'notified_at'], 'matches_waiting_index');

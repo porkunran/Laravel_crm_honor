@@ -126,12 +126,21 @@ class Home extends Component
         return in_array(false, array_column($steps, 'done'), true) ? $steps : [];
     }
 
-    /** @return array{integrations: Collection<int, Integration>, import: Import|null, report: object{kind: string, sent_at: string, recipients: int}|null} */
+    /** @return array{integrations: Collection<int, Integration>, import: Import|null, report: object{kind: string, sent_at: string, recipients: int}|null, backup: CarbonImmutable|null} */
     private function health(): array
     {
         /** @var object{kind: string, sent_at: string, recipients: int}|null $report */
         $report = DB::table('report_runs')->latest('sent_at')->first();
 
-        return ['integrations' => new Collection(array_map(Integration::of(...), IntegrationKind::cases())), 'import' => Import::query()->whereNotNull('finished_at')->latest('finished_at')->first(), 'report' => $report];
+        return ['integrations' => new Collection(array_map(Integration::of(...), IntegrationKind::cases())), 'import' => Import::query()->whereNotNull('finished_at')->latest('finished_at')->first(), 'report' => $report, 'backup' => $this->lastBackup()];
+    }
+
+    /** When scripts/backup.sh last finished; it writes the time down itself. */
+    private function lastBackup(): ?CarbonImmutable
+    {
+        $file = storage_path('framework/last-backup');
+        $time = is_file($file) ? (int) file_get_contents($file) : 0;
+
+        return $time > 0 ? CarbonImmutable::createFromTimestamp($time, config('app.timezone')) : null;
     }
 }

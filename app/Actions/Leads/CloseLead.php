@@ -111,6 +111,7 @@ class CloseLead
 
         if ($customer->do_not_contact_at === null) {
             $customer->update(['do_not_contact_at' => now()]);
+            $customer->consents()->whereNull('withdrawn_at')->update(['withdrawn_at' => now()]);
             $this->log->handle($customer, ActivityType::Details, 'Do not contact: on', $actor);
         }
 

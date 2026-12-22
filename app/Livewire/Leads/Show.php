@@ -9,6 +9,7 @@ use App\Domain\Support\Settings;
 use App\Livewire\Concerns\WithFormFeedback;
 use App\Models\Lead;
 use App\Models\User;
+use App\Queries\CustomFieldAnswers;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -56,7 +57,7 @@ class Show extends Component
         }
     }
 
-    public function render(Settings $settings, MasterData $masterData): View
+    public function render(Settings $settings, MasterData $masterData, CustomFieldAnswers $answers): View
     {
         $lead = Lead::with([
             'customer.leads' => fn ($query) => $query->with(['project', 'stage', 'lostReason', 'disqualifyReason', 'owner'])->latest('id'),
@@ -71,6 +72,8 @@ class Show extends Component
         return view('livewire.leads.show', [
             'lead' => $lead,
             'canWork' => $user->can('update', $lead),
+            'canEditCustomer' => $user->can('update', $lead->customer),
+            'answers' => $answers->texts($lead),
             'canOpenBooking' => $lead->booking && $user->can('view', $lead->booking),
             'wonStage' => $masterData->option('stage.won')->id,
             'canAssign' => $user->can('assign', $lead),

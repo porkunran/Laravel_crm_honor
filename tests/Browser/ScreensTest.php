@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Activities\AddNote;
+use App\Actions\CustomFields\SaveCustomField;
+use App\Actions\CustomFields\SaveCustomFieldValues;
 use App\Actions\Leads\LogCall;
 use App\Actions\Matches\RunMatching;
 use App\Enums\AlertKind;
@@ -26,7 +28,7 @@ test('screens fit and run cleanly', function (string $path, int $width, string $
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->assertScript('document.documentElement.classList.contains("dark")', $theme === 'dark')
         ->screenshot(filename: trim(str_replace('/', '-', $path), '-').'home'."-{$width}-{$theme}");
-})->with(['/', '/people', '/teams', '/security', '/settings', '/settings/lists', '/settings/locations', '/settings/audit', '/styleguide'])
+})->with(['/', '/people', '/teams', '/security', '/settings', '/settings/lists', '/settings/locations', '/settings/sources', '/settings/fields', '/settings/audit', '/styleguide'])
     ->with([375, 1440])->with(['light', 'dark']);
 
 test('guest and error pages fit a phone', function (string $path) {
@@ -48,13 +50,24 @@ test('lead screens fit and run cleanly', function (string $path, int $width, str
     }
     Lead::factory()->ownedBy($priya)->create()->nextFollowUp->update(['due_at' => now()->subDay()]);
     $manager->notify(new LeadAlert(AlertKind::MovedOften, 'Follow-up moved 3 times', 'Venkatasubramanian Krishnamoorthy', "/leads/{$lead->id}"));
+    foreach (['lead' => $lead, 'customer' => $customer] as $entity => $record) {
+        $field = app(SaveCustomField::class)->handle(null, ['label' => 'Employer', 'entity' => $entity, 'type' => 'text']);
+        app(SaveCustomFieldValues::class)->handle($record, [$field->field() => 'Tata Consultancy Services, Siruseri'], $priya);
+    }
     $this->actingAs($manager);
 
-    visit(str_replace(['LEAD', 'CUSTOMER'], [$lead->id, $customer->id], $path))->resize($width, 900)->assertNoSmoke()->assertDontSee('Something went wrong')
+    $page = visit(str_replace(['LEAD', 'CUSTOMER'], [$lead->id, $customer->id], $path))->resize($width, 900);
+
+    // The tabs of a lead have no address of their own.
+    if (preg_match('/tab=(\w+)/', $path, $tab) === 1) {
+        $page->click("[wire\\:click=\"\$set('tab', '{$tab[1]}')\"]")->assertPresent("[wire\\:click=\"\$set('tab', '{$tab[1]}')\"][aria-pressed=true]");
+    }
+
+    $page->assertNoSmoke()->assertDontSee('Something went wrong')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->assertScript('document.documentElement.classList.contains("dark")', $theme === 'dark')
         ->screenshot(filename: 'm2-'.trim(preg_replace('/[^a-z]+/i', '-', $path), '-')."-{$width}-{$theme}");
-})->with(['/?home', '/leads', '/leads/new', '/leads/LEAD', '/leads/LEAD?tab=requirement', '/customers', '/customers/CUSTOMER', '/pipeline', '/follow-ups', '/follow-ups?view=week', '/follow-ups?view=month', '/projects', '/notifications'])
+})->with(['/?home', '/leads', '/leads/new', '/leads/LEAD', '/leads/LEAD?tab=requirement', '/leads/LEAD?tab=details', '/customers', '/customers/CUSTOMER', '/pipeline', '/follow-ups', '/follow-ups?view=week', '/follow-ups?view=month', '/projects', '/notifications'])
     ->with([375, 1440])->with(['light', 'dark']);
 
 /** Matches, dashboards and reports, filled with four months of made-up leads. Filled once per screen, because that takes a second. */

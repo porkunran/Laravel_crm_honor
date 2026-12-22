@@ -25,6 +25,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string|null $email
  * @property int|null $owner_id
  * @property CarbonImmutable|null $do_not_contact_at
+ * @property CarbonImmutable|null $erased_at
  * @property CarbonImmutable $created_at
  * @property-read User|null $owner
  */
@@ -38,6 +39,7 @@ class Customer extends Model
     {
         return [
             'do_not_contact_at' => 'immutable_datetime',
+            'erased_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
     }
@@ -70,6 +72,12 @@ class Customer extends Model
     public function consents(): HasMany
     {
         return $this->hasMany(Consent::class);
+    }
+
+    /** @return HasMany<CustomFieldValue, $this> */
+    public function customFieldValues(): HasMany
+    {
+        return $this->hasMany(CustomFieldValue::class);
     }
 
     /** @return HasMany<WhatsAppMessage, $this> */

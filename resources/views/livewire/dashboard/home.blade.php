@@ -96,6 +96,9 @@
                 @endforeach
                 <li class="flex min-h-9 items-center gap-2.5"><x-ui.icon name="download" class="size-4.5 text-muted" /><span class="min-w-0 flex-1"><span class="block">Last Excel import</span><span class="num block truncate text-xs text-muted">{{ $health['import'] ? $health['import']->original_name.', '.DateText::moment($health['import']->finished_at) : 'None yet' }}</span></span></li>
                 <li class="flex min-h-9 items-center gap-2.5"><x-ui.icon name="mail" class="size-4.5 text-muted" /><span class="min-w-0 flex-1"><span class="block">Last report email</span><span class="num block text-xs text-muted">{{ $health['report'] ? ucfirst($health['report']->kind).', '.DateText::moment(\Carbon\CarbonImmutable::parse($health['report']->sent_at)).', to '.$health['report']->recipients : 'None yet' }}</span></span></li>
+                @php $lateBackup = $health['backup'] === null || $health['backup']->lt(now()->subHours(26)); @endphp
+                <li class="flex min-h-9 items-center gap-2.5"><x-ui.icon name="download" class="size-4.5 text-muted" /><span class="min-w-0 flex-1"><span class="block">Last backup</span><span class="num block text-xs text-muted">{{ $health['backup'] ? DateText::moment($health['backup']) : 'None yet. Set up the nightly backup, see the deploy guide.' }}</span></span>
+                    <x-ui.badge :colour="$lateBackup ? 'danger' : 'success'">{{ $lateBackup ? 'Late' : 'Done' }}</x-ui.badge></li>
             </ul>
         </x-ui.card>
     @endif

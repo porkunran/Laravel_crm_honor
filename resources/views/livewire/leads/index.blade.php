@@ -80,6 +80,7 @@
             <x-ui.select label="Source" name="source" placeholder="All sources" :options="$options['sources']" wire:model.live="source" />
             @if ($isManager)<x-ui.select label="Owner" name="owner" placeholder="Everyone" :options="$options['people']" wire:model.live="owner" />@endif
             <x-ui.select label="Priority" name="priority" placeholder="Any priority" :options="['high' => 'High priority only']" wire:model.live="priority" />
+            <x-crm.custom-filters :fields="$customFields" :$custom />
             <form wire:submit="saveFilter" class="flex items-end gap-2 border-t border-line pt-4">
                 <x-ui.input label="Save these filters as" name="filterName" class="flex-1" wire:model="filterName" autocomplete="off" placeholder="e.g. OMR hot leads" />
                 <x-ui.button type="submit" size="lg" variant="secondary" loading="saveFilter">Save</x-ui.button>

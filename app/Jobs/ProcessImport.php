@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Imports\ImportHistoryRow;
 use App\Actions\Imports\ImportLeadRow;
 use App\Actions\Imports\ImportProjectRows;
 use App\Enums\ImportKind;
@@ -33,7 +34,7 @@ class ProcessImport implements ShouldQueue
 
     public function __construct(public readonly int $importId) {}
 
-    public function handle(ImportLeadRow $leads, ImportProjectRows $projects): void
+    public function handle(ImportLeadRow $leads, ImportProjectRows $projects, ImportHistoryRow $history): void
     {
         $import = Import::query()->with('user')->findOrFail($this->importId);
         $stopAt = microtime(true) + self::SECONDS;
@@ -52,11 +53,11 @@ class ProcessImport implements ShouldQueue
 
             $rows = $import->rows()->where('status', ImportRowStatus::Ready)->where('sheet', $first->sheet)->orderBy('id')->limit($first->sheet === 'units' ? self::UNITS_AT_ONCE : self::AT_ONCE)->pluck('id');
 
-            if ($import->kind === ImportKind::Leads) {
-                $rows->each(fn (int $id) => $leads->handle($import, $id));
-            } else {
-                $projects->handle($import, $first->sheet, array_values($rows->all()));
-            }
+            match ($import->kind) {
+                ImportKind::Leads => $rows->each(fn (int $id) => $leads->handle($import, $id)),
+                ImportKind::History => $rows->each(fn (int $id) => $history->handle($import, $id)),
+                ImportKind::Projects => $projects->handle($import, $first->sheet, array_values($rows->all())),
+            };
 
             if (microtime(true) >= $stopAt) {
                 self::dispatch($this->importId);

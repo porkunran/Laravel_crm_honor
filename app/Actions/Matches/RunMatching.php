@@ -55,8 +55,23 @@ class RunMatching
         $this->drop(ProjectMatch::query()->where('unit_configuration_id', $configurationId), 'requirement_id', $kept);
     }
 
-    /** A customer's needs are new or changed. */
-    public function forRequirement(int $requirementId): void
+    /**
+     * A customer's needs are new or changed.
+     *
+     * @param  bool  $quiet  what fits today is listed without an alert; what comes on sale later is alerted as usual
+     */
+    public function forRequirement(int $requirementId, bool $quiet = false): void
+    {
+        DB::transaction(function () use ($requirementId, $quiet) {
+            $this->matchRequirement($requirementId);
+
+            if ($quiet) {
+                ProjectMatch::query()->where('requirement_id', $requirementId)->whereNull('notified_at')->update(['notified_at' => now()]);
+            }
+        });
+    }
+
+    private function matchRequirement(int $requirementId): void
     {
         $need = $this->needs()->with(['localities', 'timeline'])->find($requirementId);
         $kept = [];

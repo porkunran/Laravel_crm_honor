@@ -12,16 +12,25 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    name: check (${{ matrix.database.image }})
+    strategy:
+      fail-fast: false
+      matrix:
+        database:
+          - { image: 'mysql:8.4', connection: mysql, ping: mysqladmin }
+          # With its default settings, as on a shared host.
+          - { image: 'mariadb:10.6', connection: mariadb, ping: mariadb-admin }
     services:
-      mysql:
-        image: mysql:8.4
+      database:
+        image: ${{ matrix.database.image }}
         env:
           MYSQL_DATABASE: honour_crm_test
           MYSQL_ROOT_PASSWORD: ci
         ports: ['3306:3306']
-        options: --health-cmd="mysqladmin ping -pci" --health-interval=5s --health-timeout=5s --health-retries=20
+        options: --health-cmd="${{ matrix.database.ping }} ping -h127.0.0.1 -uroot -pci" --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       APP_ENV: testing
+      DB_CONNECTION: ${{ matrix.database.connection }}
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_DATABASE: honour_crm_test
@@ -48,3 +57,8 @@ jobs:
         run: php artisan migrate --seed --force && php artisan migrate:rollback --force && php artisan migrate --force
       - run: npx playwright install --with-deps chromium
       - run: php artisan test --parallel --processes=2
+      - name: Date columns are right on MariaDB without the setting of the mariadb connection too
+        if: matrix.database.connection == 'mariadb'
+        run: php artisan test tests/Feature/DateColumnsTest.php
+        env:
+          DB_CONNECTION: mysql

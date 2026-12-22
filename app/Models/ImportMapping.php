@@ -10,14 +10,16 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property int $id
  * @property array<string, array<string, int|null>> $mapping
+ * @property array<string, array<int|string, mixed>>|null $old_names
  */
-#[Fillable(['kind', 'signature', 'mapping', 'user_id'])]
+#[Fillable(['kind', 'signature', 'mapping', 'old_names', 'user_id'])]
 class ImportMapping extends Model
 {
     protected function casts(): array
     {
         return [
             'mapping' => 'array',
+            'old_names' => 'array',
         ];
     }
 }

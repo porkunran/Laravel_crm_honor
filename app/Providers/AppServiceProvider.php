@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -45,6 +46,15 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(3000)->by($request->ip()));
+
+        // Downloads of customer details: far above what a person needs, too low to copy everything quickly.
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(20)->by('exports:'.$request->user()?->getAuthIdentifier()));
+
+        // Links in emails, such as a password reset, never follow a made-up Host header.
+        if ($this->app->isProduction()) {
+            URL::forceRootUrl((string) config('app.url'));
+            URL::forceScheme((string) parse_url((string) config('app.url'), PHP_URL_SCHEME) ?: 'https');
+        }
 
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
 

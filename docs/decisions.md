@@ -169,11 +169,62 @@ Approved with the Milestone 1 plan. Where another document disagrees with this f
 - Return = booking value ÷ spend.
 - Facebook and Instagram campaigns are created from their first lead. Portal leads do not name a package, so a package shows its spend only; its cost per lead is on the source. `utm_campaign` of website leads stays a note on the lead.
 
+## Milestone 6: go-live
+
+**Custom fields**
+
+- Admins add fields for leads or customers: text, number, date or choice from a list. Answers are optional, so they never stop someone from saving a lead. What a field is for and its kind of answer cannot change later.
+- A field or choice is hidden, never deleted; records keep their answers. Names of details the CRM already has (Budget, BHK, Location…) are refused, because matching and reports would not see them.
+- They can be filtered in the Leads and Customers lists. They are not in Excel imports, matching or reports.
+
+**Lead sources and calendar** (moved here from Milestone 2)
+
+- Admins add, rename, order and hide sources. Leads that arrive by themselves keep their built-in source, also when it is renamed or hidden. At least one stays visible.
+- Dragging a follow-up in the month calendar is the same as Move: the time stays, it counts towards the 3 moves, and a time that has passed is refused. On phones the calendar shows counts, and Move is used.
+
+**Personal data (DPDP)**
+
+- Every customer has a consent record from their first enquiry: from where, when, and who noted it. Consent to WhatsApp messages is separate. "Do not contact" and "Opted out" withdraw all of them.
+- Only admins can erase a customer, by typing ERASE. It removes name, mobile, email, notes, messages, custom fields, papers and their copies in imports, stored enquiries, alerts and the audit log. The leads stay without a name, so reports still add up. It cannot be undone, and the same mobile later becomes a new customer.
+- Refused while the customer has a booking that is not cancelled, a refund that is still due, or a running import. Amounts and dates of cancelled bookings are kept for the accounts.
+- Backups still hold an erased customer for up to 14 days. After a restore, erasures made since that backup must be done again.
+
+**Security**
+
+- Downloads with customer details: 20 a minute per person, each written to the audit log.
+- Pages cannot be shown inside other websites, except the enquiry form.
+- KYC files and photos are only served by the CRM after a permission check.
+
+**Speed**, measured with 50,160 leads (14,839 open) on a development Mac; shared hosting will be slower
+
+- Home 0.4 to 0.65 seconds, Leads 0.2 to 0.3, everything else under 0.8. `scripts/speed.php` measures it again.
+- Alerts about new matches are grouped in the database. Before, about 100,000 waiting matches ran out of memory and would have stopped all background work.
+
+**Old lead sheets**
+
+- Go in through Imports, up to 5,000 rows per file. The counts on the import page add up to the rows of the sheet.
+- "Leads" is for lists of people to call: dated today, New. "Existing leads (history)" is for an export of the old CRM. It keeps the enquiry date, stage, call status, owner, last follow-up, lost reason and notes.
+- Every old status is matched by a person to one of our stages, with a call status or a reason. Unknown people, sources, projects and lost reasons are matched on the same screen. The choices are kept for the next file; the old names stay on each lead's timeline.
+- No first-response clock, no first call and no alerts to executives or managers. Only the person who started the import hears that it finished.
+- Every open lead still has one next action (rule in CLAUDE.md). A next follow-up from today on is used, with its normal reminder. Without one, the lead gets "Review old lead" on a day the importer chooses (a week ahead by default), which never sends an alert.
+- Reports use the original dates. A closed lead without a closed date counts on its last follow-up, or else its enquiry date. How fast and how often old leads were called is shown as "Not known (old CRM)".
+- An old lead beyond New counts as contacted on its enquiry date, because the real day is not known.
+- Won leads count as Won, without a booking: unit and price are not in a lead sheet. Booking counts and values do not include them. What the buyer wanted is no longer matched, until it is changed.
+- The last follow-up is a line on the timeline, not a finished follow-up, so it does not change follow-up numbers.
+- One open lead per customer and project: of two in the file the newest stays, and the older joins its timeline. A lead already open in the CRM is not changed.
+- The same customer, project and enquiry date is the same lead, and is skipped. So a file can be imported again.
+- People who left keep closed leads if they still have a (switched-off) user here. Their open leads wait for an owner.
+- "Opted out" also sets "Do not contact", unless the customer enquired again later.
+- Projects that fit old leads today are listed in Matches without an alert. What comes on sale later is alerted as usual.
+
 ## Tools and setup
 
 - Packages added to the approved list: `laravel/fortify`; for tests only, `pest-plugin-laravel`, `pest-plugin-livewire` and `pest-plugin-browser`.
 - Pest 4 and activitylog 4, because their next versions need PHP 8.4. Playwright is pinned to 1.59.1: the Pest browser plugin cannot start newer versions.
 - Local MySQL 8.4 from Homebrew on port 3307. XAMPP's MariaDB is not used.
+- MySQL 8.4 and MariaDB 10.6 are both supported; CI runs all tests on both. On MariaDB `.env` has `DB_CONNECTION=mariadb`.
+- Business times (due, scheduled, blocked until, occurred, closed, ...) are `dateTime` columns, never `timestamp`. MariaDB before 10.10 adds ON UPDATE CURRENT_TIMESTAMP to the first `timestamp not null` of a table, so editing a visit moved it to "now". Only `timestamps()`, `softDeletes()` and Laravel's own tables use `timestamp`, always nullable. `DateColumnsTest` guards this.
+- Database connections use +05:30. Changing that would shift `created_at` and `updated_at` but not the `dateTime` columns.
 - This folder has its own Git repository.
 - `maatwebsite/excel` 4 came one milestone early, for the unit upload.
 - The menu lists only screens that exist.

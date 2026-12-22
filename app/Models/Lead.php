@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $requirement_id
  * @property int|null $previous_lead_id
  * @property bool $project_unknown
+ * @property bool $is_history from the old CRM: how fast and how often they were called is not known
  * @property int $source_id
  * @property string|null $form_name
  * @property int|null $campaign_id
@@ -77,13 +78,14 @@ class Lead extends Model
     /** @use HasFactory<LeadFactory> */
     use HasFactory, SoftDeletes;
 
-    protected $attributes = ['missed_calls' => 0, 'is_high_priority' => false, 'project_unknown' => false];
+    protected $attributes = ['missed_calls' => 0, 'is_high_priority' => false, 'project_unknown' => false, 'is_history' => false];
 
     protected function casts(): array
     {
         return [
             'is_high_priority' => 'boolean',
             'project_unknown' => 'boolean',
+            'is_history' => 'boolean',
             'missed_calls' => 'integer',
             'partner_registered_at' => 'immutable_datetime',
             'stage_changed_at' => 'immutable_datetime',
@@ -216,6 +218,12 @@ class Lead extends Model
     public function blockedUnits(): HasMany
     {
         return $this->hasMany(Unit::class, 'blocked_for_lead_id')->where('status', UnitStatus::Blocked);
+    }
+
+    /** @return HasMany<CustomFieldValue, $this> */
+    public function customFieldValues(): HasMany
+    {
+        return $this->hasMany(CustomFieldValue::class);
     }
 
     /** @return HasMany<Activity, $this> */

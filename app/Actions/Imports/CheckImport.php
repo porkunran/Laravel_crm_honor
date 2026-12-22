@@ -2,8 +2,10 @@
 
 namespace App\Actions\Imports;
 
+use App\Domain\Imports\HistoryRows;
 use App\Domain\Imports\ImportColumns;
 use App\Domain\Imports\LeadRows;
+use App\Domain\Imports\OldNames;
 use App\Domain\Imports\ProjectRows;
 use App\Domain\Imports\RowCheck;
 use App\Domain\Imports\WorkbookReader;
@@ -25,22 +27,28 @@ class CheckImport
 {
     public function __construct(private readonly WorkbookReader $reader, private readonly WorkingHours $hours, private readonly MasterData $masterData) {}
 
-    /** @param  array<string, array<string, int|null>>  $mapping  column number for each field, by sheet */
-    public function handle(Import $import, array $mapping, User $actor): void
+    /**
+     * @param  array<string, array<string, int|null>>  $mapping  column number for each field, by sheet
+     * @param  array<string, array<int|string, mixed>>  $oldNames  what the names of the old CRM are here, by list and name key
+     */
+    public function handle(Import $import, array $mapping, User $actor, array $oldNames = []): void
     {
         $sheets = $this->reader->read($import->kind, Storage::path((string) $import->path));
         $mapping = $this->validMapping($import, $sheets, $mapping);
+        $import->old_names = $import->kind === ImportKind::History ? $oldNames : null;
         $check = $this->checker($import);
         $signature = StartImport::signature($sheets);
 
-        DB::transaction(function () use ($import, $mapping, $sheets, $check, $signature, $actor) {
+        DB::transaction(function () use ($import, $mapping, $sheets, $check, $signature, $actor, $oldNames) {
             $import = $this->lock($import);
             $import->rows()->delete();
             $seen = [];
 
             // Saved in parts: thousands of checked rows at once need more memory than shared hosting gives.
             foreach ($sheets as $sheet => $content) {
-                foreach (array_chunk($content['rows'], 250, preserve_keys: true) as $chunk) {
+                $ordered = $import->kind === ImportKind::History ? $this->newestFirst($content['rows'], $mapping[$sheet]['enquired_on']) : $content['rows'];
+
+                foreach (array_chunk($ordered, 250, preserve_keys: true) as $chunk) {
                     $rows = [];
 
                     foreach ($chunk as $number => $cells) {
@@ -52,9 +60,29 @@ class CheckImport
                 }
             }
 
-            $import->update(['mapping' => $mapping, 'status' => ImportStatus::Preview]);
-            ImportMapping::query()->updateOrCreate(['kind' => $import->kind->value, 'signature' => $signature], ['mapping' => $mapping, 'user_id' => $actor->id]);
+            $import->update(['mapping' => $mapping, 'old_names' => $import->kind === ImportKind::History ? $oldNames : null, 'status' => ImportStatus::Preview]);
+            ImportMapping::query()->updateOrCreate(['kind' => $import->kind->value, 'signature' => $signature], ['mapping' => $mapping, 'old_names' => $oldNames ?: null, 'user_id' => $actor->id]);
         });
+    }
+
+    /**
+     * The names of the old CRM in this file that somebody has to match before its rows can be checked.
+     *
+     * @param  array<string, array<string, int|null>>  $mapping
+     * @return array<string, list<array{name: string, rows: int, choice: array<string, int|string>}>>
+     */
+    public function names(Import $import, array $mapping): array
+    {
+        $sheets = $this->reader->read($import->kind, Storage::path((string) $import->path));
+        $mapping = $this->validMapping($import, $sheets, $mapping);
+
+        return (new OldNames($import->user, $this->masterData, $this->remembered($import)))->toDecide($sheets['leads']['rows'], $mapping['leads']);
+    }
+
+    /** @return array<string, array<int|string, mixed>> what was chosen for this file, or for the last one */
+    public function remembered(Import $import): array
+    {
+        return $import->old_names ?? ImportMapping::query()->where('kind', $import->kind->value)->whereNotNull('old_names')->latest('updated_at')->latest('id')->first()->old_names ?? [];
     }
 
     /**
@@ -88,6 +116,12 @@ class CheckImport
             return fn (string $sheet, array $data) => $leads->check($data);
         }
 
+        if ($import->kind === ImportKind::History) {
+            $history = new HistoryRows($import->user, $this->hours, $this->masterData, $import->old_names ?? []);
+
+            return fn (string $sheet, array $data) => $history->check($data);
+        }
+
         return (new ProjectRows($this->masterData))->check(...);
     }
 
@@ -97,7 +131,8 @@ class CheckImport
      */
     private function values(RowCheck $check, string $sheet, array &$seen, bool $encode = true): array
     {
-        $key = $check->matchKey ? "{$sheet}|{$check->matchKey}" : null;
+        $same = $check->sameKey ?? $check->matchKey;
+        $key = $same ? "{$sheet}|{$same}" : null;
         $repeats = $key !== null && isset($seen[$key]);
 
         if ($key !== null) {
@@ -112,6 +147,20 @@ class CheckImport
             'match_key' => $check->matchKey ? mb_substr($check->matchKey, 0, 190) : null,
             'is_existing' => $check->isExisting || $repeats,
         ];
+    }
+
+    /**
+     * When a customer has two open leads for a project, the newest stays the lead and the older one joins it.
+     *
+     * @param  array<int, list<string>>  $rows
+     * @return array<int, list<string>>
+     */
+    private function newestFirst(array $rows, ?int $column): array
+    {
+        $dates = array_map(fn (array $cells) => RowCheck::date($cells[$column] ?? '')->timestamp ?? 0, $rows);
+        arsort($dates);
+
+        return array_replace($dates, $rows);
     }
 
     private function lock(Import $import): Import

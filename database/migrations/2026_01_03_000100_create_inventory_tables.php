@@ -54,7 +54,7 @@ return new class extends Migration
             $table->decimal('rate_per_saleable_sqft', 10, 2);
             $table->decimal('previous_rate', 10, 2)->nullable();
             $table->foreignId('changed_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('created_at')->index();
+            $table->dateTime('created_at')->index();
         });
 
         Schema::create('units', function (Blueprint $table) {
@@ -70,7 +70,7 @@ return new class extends Migration
             $table->string('status', 20)->default('available');
             $table->foreignId('blocked_for_lead_id')->nullable()->constrained('leads')->restrictOnDelete();
             $table->foreignId('blocked_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('blocked_until')->nullable();
+            $table->dateTime('blocked_until')->nullable();
             $table->timestamps();
             $table->softDeletes();
 
@@ -101,7 +101,7 @@ return new class extends Migration
             $table->unsignedTinyInteger('score');
             $table->json('criteria');
             $table->string('status', 20)->default('new');
-            $table->timestamp('contacted_at')->nullable();
+            $table->dateTime('contacted_at')->nullable();
             $table->foreignId('contacted_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->foreignId('dismiss_reason_id')->nullable()->constrained('master_data_options')->restrictOnDelete();
             $table->foreignId('converted_lead_id')->nullable()->constrained('leads')->restrictOnDelete();

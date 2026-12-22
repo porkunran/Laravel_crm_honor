@@ -14,15 +14,16 @@ class MatchRequirement implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public int $uniqueFor = 600;
 
-    public function __construct(public readonly int $requirementId) {}
+    /** @param  bool  $quiet  the owner gets no alert: the need is an old one from an import */
+    public function __construct(public readonly int $requirementId, public readonly bool $quiet = false) {}
 
     public function uniqueId(): string
     {
-        return (string) $this->requirementId;
+        return $this->requirementId.($this->quiet ? ':quiet' : '');
     }
 
     public function handle(RunMatching $matching): void
     {
-        $matching->forRequirement($this->requirementId);
+        $matching->forRequirement($this->requirementId, $this->quiet);
     }
 }

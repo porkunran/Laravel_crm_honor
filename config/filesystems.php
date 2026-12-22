@@ -33,7 +33,7 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false, // KYC files leave only through a controller that checks and logs
             'throw' => false,
             'report' => false,
         ],

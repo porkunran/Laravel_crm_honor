@@ -80,8 +80,13 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
-            'engine' => null,
+            'engine' => 'InnoDB',
+            // The same as for MySQL: TIMESTAMP columns are read in Indian time.
+            'timezone' => '+05:30',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
+                // Second safety net: no hidden ON UPDATE CURRENT_TIMESTAMP on new TIMESTAMP columns. A session can change this
+                // since MariaDB 10.6.9; for older servers the part in the comment does not exist, so they still connect.
+                Mysql::ATTR_INIT_COMMAND => 'SET @crm = 1 /*M!100609 , SESSION explicit_defaults_for_timestamp = ON */',
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],

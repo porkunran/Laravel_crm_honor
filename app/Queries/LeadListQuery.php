@@ -3,6 +3,7 @@
 namespace App\Queries;
 
 use App\Domain\Support\Settings;
+use App\Enums\CustomFieldEntity;
 use App\Enums\FollowUpStatus;
 use App\Enums\StagePhase;
 use App\Enums\SystemStage;
@@ -25,7 +26,7 @@ final class LeadListQuery
     public function __construct(private readonly Settings $settings) {}
 
     /**
-     * @param  array<string, string>  $filters
+     * @param  array<string, string>  $filters  by FILTERS, or by the form name of a custom field
      * @return Builder<Lead>
      */
     public function get(User $viewer, string $chip = 'all', string $search = '', array $filters = []): Builder
@@ -95,7 +96,8 @@ final class LeadListQuery
             ->when($filters['project'] ?? null, fn (Builder $query, string $id) => $id === 'any' ? $query->whereNull('leads.project_id') : $query->where('leads.project_id', $id))
             ->when($filters['source'] ?? null, fn (Builder $query, string $id) => $query->where('leads.source_id', $id))
             ->when($filters['owner'] ?? null, fn (Builder $query, string $id) => $query->where('leads.owner_id', $id))
-            ->when($filters['priority'] ?? null, fn (Builder $query) => $query->where('leads.is_high_priority', true));
+            ->when($filters['priority'] ?? null, fn (Builder $query) => $query->where('leads.is_high_priority', true))
+            ->tap(fn (Builder $query) => CustomFieldFilter::apply($query, CustomFieldEntity::Lead, $filters));
     }
 
     /** @param  Builder<Lead>  $query */

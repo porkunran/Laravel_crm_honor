@@ -20,9 +20,11 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /** Checks rows of a lead sheet with the rules of the Add lead form. Only name, mobile and source are needed. */
-final class LeadRows
+class LeadRows
 {
-    private readonly Lookups $lookups;
+    protected const NOTE_LENGTH = 2_000;
+
+    protected readonly Lookups $lookups;
 
     /** @var Collection<int, User> */
     private readonly Collection $people;
@@ -30,7 +32,7 @@ final class LeadRows
     /** @var array<int, string> */
     private readonly array $openProjects;
 
-    public function __construct(User $importer, private readonly WorkingHours $hours)
+    public function __construct(User $importer, protected readonly WorkingHours $hours)
     {
         $this->lookups = new Lookups;
         $this->people = Lookups::people($importer);
@@ -43,7 +45,10 @@ final class LeadRows
         $check = new RowCheck;
         $row += array_fill_keys(array_keys(ImportColumns::sheets(ImportKind::Leads)['leads']['columns']), '');
 
-        $this->person($check, $row);
+        if ($this->person($check, $row)?->do_not_contact_at) {
+            $check->problem('mobile', 'This customer asked not to be contacted');
+        }
+
         $this->source($check, $row['source']);
         $this->project($check, $row['project']);
         $this->requirement($check, $row);
@@ -54,11 +59,14 @@ final class LeadRows
         return $check;
     }
 
-    /** @param  array<string, string>  $row */
-    private function person(RowCheck $check, array $row): void
+    /**
+     * @param  array<string, string>  $row
+     * @return Customer|null who has this mobile already
+     */
+    protected function person(RowCheck $check, array $row): ?Customer
     {
         $data = ['name' => $row['name'], 'mobile' => $row['mobile'], 'email' => $row['email'] ?: null, 'message' => $row['note'] ?: null];
-        $errors = Validator::make($data, CustomerRules::rules() + ['message' => ['nullable', 'string', 'max:2000']], CustomerRules::messages() + ['message.max' => 'Shorten the note to 2,000 characters'])->errors();
+        $errors = Validator::make($data, CustomerRules::rules() + ['message' => ['nullable', 'string', 'max:'.static::NOTE_LENGTH]], CustomerRules::messages() + ['message.max' => 'Shorten the note to '.number_format(static::NOTE_LENGTH).' characters'])->errors();
 
         foreach (['name' => 'name', 'mobile' => 'mobile', 'email' => 'email', 'message' => 'note'] as $rule => $field) {
             if ($errors->has($rule)) {
@@ -70,18 +78,18 @@ final class LeadRows
         $check->values = $data;
         $phone = PhoneNumber::toE164($row['mobile']);
 
-        if ($phone && ! $errors->has('mobile')) {
-            $customer = Customer::query()->where('primary_phone', $phone)->first();
-            $check->matchKey = $phone;
-            $check->isExisting = $customer !== null;
-
-            if ($customer?->do_not_contact_at) {
-                $check->problem('mobile', 'This customer asked not to be contacted');
-            }
+        if (! $phone || $errors->has('mobile')) {
+            return null;
         }
+
+        $customer = Customer::query()->where('primary_phone', $phone)->first();
+        $check->matchKey = $phone;
+        $check->isExisting = $customer !== null;
+
+        return $customer;
     }
 
-    private function source(RowCheck $check, string $name): void
+    protected function source(RowCheck $check, string $name): void
     {
         $check->values['source_id'] = $id = $this->lookups->source($name);
 
@@ -90,7 +98,7 @@ final class LeadRows
         }
     }
 
-    private function project(RowCheck $check, string $name): void
+    protected function project(RowCheck $check, string $name): void
     {
         $isAny = in_array(NameMatcher::key($name), ['any', 'anynotsure', 'notsure'], true);
         $project = $isAny ? null : $this->lookups->project($name);
@@ -105,7 +113,7 @@ final class LeadRows
     }
 
     /** @param  array<string, string>  $row */
-    private function requirement(RowCheck $check, array $row): void
+    protected function requirement(RowCheck $check, array $row): void
     {
         $bhk = RequirementText::bhk($row['bhk']) ?? (preg_match('/^\s*([1-9])\s*\+?\s*$/', $row['bhk'], $parts) === 1 ? min(4, (int) $parts[1]) : null);
         [$min, $max] = [$row['budget_min'], $row['budget_max']];
@@ -133,7 +141,7 @@ final class LeadRows
         $check->values += ['bhk' => $bhk, 'budget_min' => $min ? Money::parse($min) : null, 'budget_max' => $max ? Money::parse($max) : null];
     }
 
-    private function locations(RowCheck $check, string $names): void
+    protected function locations(RowCheck $check, string $names): void
     {
         $ids = [];
         $parts = array_values(array_filter(array_map(trim(...), preg_split('/[,;\/]/', $names) ?: [])));

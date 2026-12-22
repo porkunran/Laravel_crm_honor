@@ -7,6 +7,7 @@ enum PermissionName: string
 {
     case ViewTeam = 'team.view';
     case ManageUsers = 'users.manage';
+    case EraseCustomers = 'customers.erase';
     case ManageProjects = 'projects.manage';
     case ManagePartners = 'partners.manage';
     case ApproveCommissions = 'commissions.approve';
